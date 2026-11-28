@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildOmJpeg } from "@/lib/exif/__tests__/helpers/build-jpeg";
-import { photoOpenEvent, track, trackEvent, type AnalyticsEvent } from "../analytics-events";
+import { photoOpenEvent, RECIPE_COPY_EVENT, track, trackEvent, type AnalyticsEvent } from "../analytics-events";
 import { CONSENT_STORAGE_KEY, type ConsentStatus } from "../consent";
 import { startAnalytics, type GtagWindow } from "../gtag";
 import { loadPhotoFile, type LoadResult } from "../load-photo";
@@ -50,6 +50,12 @@ describe("trackEvent", () => {
     expect(commands(win)).toEqual([["event", "view_switch", { view: "full" }]]);
     // gtag.js only runs commands pushed as an `arguments` object.
     expect(Array.isArray(win.dataLayer![0])).toBe(false);
+  });
+
+  it("counts a recipe copied as text, with no parameters to carry the recipe", () => {
+    const win = startedWindow();
+    trackEvent(win, "granted", RECIPE_COPY_EVENT);
+    expect(commands(win)).toEqual([["event", "recipe_copy", {}]]);
   });
 
   it.each<ConsentStatus>(["unknown", "undecided", "denied", "gpc"])("sends nothing when consent is %s", (status) => {
