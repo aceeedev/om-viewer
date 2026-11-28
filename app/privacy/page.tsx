@@ -48,13 +48,13 @@ export default function PrivacyPage() {
       <InfoSection title="Cookies and Google Analytics">
         <p>
           If you accept cookies, the site uses Google Analytics to count visits and see how the site is used. It
-          records things like the pages you visit, the links you click, your device and browser, and your rough
-          location based on your IP address. Google keeps this for up to 14 months, and the cookies expire 2
-          years after your last visit.
+          records things like the pages you visit, the links you click, how you use the viewer, your device and
+          browser, and your rough location based on your IP address. Google keeps this for up to 14 months, and
+          the cookies expire 2 years after your last visit.
         </p>
         <p>
-          Google Analytics never gets your photos, anything in them, or the links you paste. Your visits
-          aren&apos;t linked to your Google account or used to target you with ads. See{" "}
+          Google Analytics never gets your photos, anything in them, their file names, or the links you paste.
+          Your visits aren&apos;t linked to your Google account or used to target you with ads. See{" "}
           <ExternalLink href={GOOGLE_PARTNER_SITES_URL}>how Google uses this information</ExternalLink>.
         </p>
         <p>Until you accept, nothing from Google loads and no cookies are set.</p>
