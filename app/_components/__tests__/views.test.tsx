@@ -104,6 +104,15 @@ describe("SimpleView", () => {
     expect(html).toContain("<title>Violet: −1</title>");
   });
 
+  it("ends with the Copy as text button, which Full details doesn't have", () => {
+    const recipe = syntheticRecipe([mode(9)]);
+    for (const id of [9, 12, 7, 5, 256, 17, 99]) {
+      const simple = renderToStaticMarkup(<SimpleView recipe={syntheticRecipe([mode(id)])} />);
+      expect(simple, `mode ${id}`).toMatch(/>Copy as text<\/button><p role="status" class="sr-only"><\/p><\/div><\/div>$/);
+    }
+    expect(text(<FullView recipe={recipe} />)).not.toContain("Copy as text");
+  });
+
   it("marks each setting's value on its scale, lit out from 0", () => {
     const recipe = syntheticRecipe([mode(9)]);
     const html = renderToStaticMarkup(<SimpleView recipe={recipe} />);

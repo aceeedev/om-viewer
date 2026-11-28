@@ -1,11 +1,15 @@
 import type { Recipe } from "@/lib/recipe";
+import { CopyRecipeButton } from "./copy-recipe-button";
 import { pictureModeName } from "./sections";
 import { ColorCreatorPanel } from "./simple/color-creator-panel";
 import { ColorProfilePanel } from "./simple/color-profile-panel";
 import { MonochromeProfilePanel } from "./simple/monochrome-profile-panel";
 import { ArtPanel, MonotonePanel, StandardPanel, UnknownModePanel } from "./simple/picture-mode-panels";
 
-/** Only the controls the shot's picture mode lets you edit on the camera. */
+/**
+ * Only the controls the shot's picture mode lets you edit on the camera, then a button to copy
+ * them as text.
+ */
 export function SimpleView({ recipe }: { recipe: Recipe }) {
   const { profile } = recipe;
 
@@ -16,6 +20,7 @@ export function SimpleView({ recipe }: { recipe: Recipe }) {
         <h2 className="text-2xl font-extrabold font-stretch-expanded">{pictureModeName(profile.mode)}</h2>
       </div>
       <ModePanels recipe={recipe} />
+      <CopyRecipeButton recipe={recipe} />
     </div>
   );
 }
