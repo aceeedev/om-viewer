@@ -11,7 +11,8 @@ import { gtagScriptUrl, startAnalytics, stopAnalytics } from "./gtag";
  *
  * It sends page views and GA's enhanced measurement events, such as clicks on links to other sites.
  * Those carry the page's URL and title and the links' addresses, so none of them may ever hold anything
- * from a photo (its metadata has serial numbers) or a pasted link.
+ * from a photo (its metadata has serial numbers) or a pasted link. The viewer's own events, such as a
+ * photo opening, only hold a few fixed words (see `analytics-events.ts`).
  */
 export function GoogleAnalytics({ measurementId }: { measurementId: string }) {
   const { status } = useConsent();
