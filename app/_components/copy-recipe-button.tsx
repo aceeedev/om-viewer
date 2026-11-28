@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Recipe } from "@/lib/recipe";
+import { RECIPE_COPY_EVENT, track } from "./analytics-events";
 import { recipeText } from "./recipe-text";
 import { FOCUS_RING } from "./text-link";
 
@@ -51,6 +52,7 @@ export function CopyRecipeButton({ recipe }: { recipe: Recipe }) {
     // navigator.clipboard is typed as always there, but plain http pages don't have it.
     const clipboard: Clipboard | undefined = navigator.clipboard;
     const copied = await copyText(clipboard, recipeText(recipe));
+    if (copied) track(RECIPE_COPY_EVENT); // only that it was copied, never what
     setStatus(copied ? "copied" : "failed");
     clearTimeout(reset.current);
     reset.current = setTimeout(() => setStatus("idle"), RESET_AFTER_MS);
