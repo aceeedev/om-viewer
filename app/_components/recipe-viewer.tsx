@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Recipe } from "@/lib/recipe";
 import { randomSample, samplePath, type SamplePhoto } from "@/lib/sample-photos";
+import { photoOpenEvent, track, type OpenMethod } from "./analytics-events";
 import { DROP_WORDING, DropZone, PHONE_WORDING } from "./drop-zone";
 import { FullView } from "./full-view";
 import { loadPhotoFile, loadPhotoUrl, type LoadResult } from "./load-photo";
@@ -47,14 +48,21 @@ export function RecipeViewer() {
   }, [previewUrl]);
 
   const open = useCallback(
-    async (label: string, load: (signal: AbortSignal) => Promise<LoadResult>, origin: Origin = {}) => {
+    async (
+      method: OpenMethod,
+      label: string,
+      load: (signal: AbortSignal) => Promise<LoadResult>,
+      origin: Origin = {},
+    ) => {
       inFlight.current?.abort(); // stops a link that's still downloading
       const controller = new AbortController();
       inFlight.current = controller;
       openedFrom.current = document.activeElement;
       setState({ status: "reading", fileName: label, ...origin });
       const result = await load(controller.signal);
-      if (controller.signal.aborted) return; // a newer photo was opened meanwhile, or the viewer unmounted
+      // A newer photo was opened meanwhile, or the viewer unmounted. Dropped, and not counted.
+      if (controller.signal.aborted) return;
+      track(photoOpenEvent(method, result)); // only how it was opened, and why it failed
       setState(
         result.ok
           ? {
@@ -76,9 +84,13 @@ export function RecipeViewer() {
     [],
   );
 
-  const openFile = useCallback((file: File) => open(file.name, () => loadPhotoFile(file)), [open]);
+  /** A file from the picker, or one dropped on the page. */
+  const openFile = useCallback(
+    (file: File, method: "file" | "drop" = "file") => open(method, file.name, () => loadPhotoFile(file)),
+    [open],
+  );
   const openUrl = useCallback(
-    (url: string) => open(url.trim(), (signal) => loadPhotoUrl(url, signal), { url: url.trim() }),
+    (url: string) => open("link", url.trim(), (signal) => loadPhotoUrl(url, signal), { url: url.trim() }),
     [open],
   );
 
@@ -88,6 +100,7 @@ export function RecipeViewer() {
     const sample = randomSample(currentSample);
     const url = new URL(samplePath(sample), window.location.href).href;
     return open(
+      "sample",
       sample.name,
       async (signal) => {
         const result = await loadPhotoUrl(url, signal);
@@ -143,7 +156,7 @@ export function RecipeViewer() {
       depth = 0;
       setDragging(false);
       const file = e.dataTransfer?.files[0];
-      if (file) void openFile(file);
+      if (file) void openFile(file, "drop");
     };
     window.addEventListener("dragenter", onEnter);
     window.addEventListener("dragover", onOver);
@@ -196,6 +209,12 @@ export function RecipeViewer() {
   const cameraLine = [recipe.camera.model, recipe.lens.model].filter(Boolean).join(" · ");
   const summary = exposureSummary(recipe);
 
+  const selectView = (next: View) => {
+    if (next === view) return; // the view that's already showing: not a switch
+    setView(next);
+    track({ name: "view_switch", params: { view: next } });
+  };
+
   return (
     <>
       {status}
@@ -228,10 +247,10 @@ export function RecipeViewer() {
 
         <div className="flex min-w-0 flex-col gap-6">
           <div role="group" aria-label="View" className="flex gap-8 border-b border-zinc-200">
-            <ViewButton current={view} value="simple" onSelect={setView}>
+            <ViewButton current={view} value="simple" onSelect={selectView}>
               Simple
             </ViewButton>
-            <ViewButton current={view} value="full" onSelect={setView}>
+            <ViewButton current={view} value="full" onSelect={selectView}>
               Full details
             </ViewButton>
           </div>
