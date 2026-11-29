@@ -8,8 +8,9 @@ import path from "node:path";
 
 export const SAMPLES_DIR = path.resolve(process.cwd(), "samples");
 
+/** JPEGs anywhere under samples/, as paths relative to it (e.g. "OM-1MarkII/foo.jpg"). */
 export const sampleFiles: string[] = existsSync(SAMPLES_DIR)
-  ? readdirSync(SAMPLES_DIR)
+  ? readdirSync(SAMPLES_DIR, { recursive: true, encoding: "utf8" })
       .filter((f) => /\.jpe?g$/i.test(f))
       .sort()
   : [];
@@ -20,7 +21,7 @@ export const samplesRunnable = hasExiftool && sampleFiles.length > 0;
 
 export type ExiftoolRecord = Record<string, unknown>;
 
-/** Run exiftool once over `files` (relative to samples/) with JSON output; keyed by file name. */
+/** Run exiftool once over `files` (relative to samples/) with JSON output; keyed by that relative path. */
 export function runExiftool(args: string[], files: string[] = sampleFiles): Map<string, ExiftoolRecord> {
   if (!samplesRunnable) return new Map();
   const json = execFileSync("exiftool", ["-q", "-j", ...args, ...files], {
