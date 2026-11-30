@@ -129,6 +129,18 @@ function profileLines(profile: Profile): { screen: Line[]; settings: Line[] } {
           profile.effect && ["Effect", profile.effect.id === 0 ? "Off" : profile.effect.label],
         ],
       };
+    case "pictureSettings": {
+      const { saturation, modifiedSaturation } = profile;
+      return {
+        screen: [],
+        settings: [
+          saturation && "label" in saturation ? namedStep("Saturation", saturation) : slider("Saturation", saturation),
+          modifiedSaturation && ["Modified Saturation", modifiedSaturation.label],
+          ...picture(profile),
+          namedStep("Gradation", profile.gradation),
+        ],
+      };
+    }
     case "unknown":
       return { screen: [], settings: [] };
   }

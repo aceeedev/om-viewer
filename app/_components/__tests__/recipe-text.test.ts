@@ -58,6 +58,7 @@ const LABELS = [
   "Contrast",
   "Sharpness",
   "Gradation",
+  "Modified Saturation",
   "Art Filter",
   "White Balance",
   "Exposure Compensation",
@@ -231,6 +232,36 @@ describe("recipeText", () => {
       ["OM SYSTEM PEN · Monochrome", "Color Filter: None", "Toning: Normal", "Contrast: +1", "Gradation: Normal"].join("\n"),
     );
     expect(monotone(0, 0)).toBe(["OM SYSTEM PEN · Monochrome", "Contrast: +1", "Gradation: Normal"].join("\n"));
+  });
+
+  it("writes a camera without picture modes as its picture settings, with the E-1's step names", () => {
+    const text = recipeText(
+      recipe(
+        {
+          kind: "pictureSettings",
+          mode: { id: -1, label: "Unknown" },
+          saturation: { value: 0, min: -2, max: 2, label: "CS2" },
+          modifiedSaturation: { id: 1, label: "CM1 (Red Enhance)" },
+          contrast: r(1, -2, 2),
+          sharpness: r(-3, -3, 3),
+        },
+        {
+          camera: { make: "OLYMPUS OPTICAL CO.,LTD", model: "E-1" },
+          whiteBalance: { mode: { id: 256, label: "One Touch WB 1" } },
+        },
+      ),
+    );
+    expect(text).toBe(
+      [
+        "OLYMPUS E-1 · Picture settings",
+        "Saturation: CS2",
+        "Modified Saturation: CM1 (Red Enhance)",
+        "Contrast: +1",
+        "Sharpness: -3",
+        "White Balance: One Touch WB 1",
+      ].join("\n"),
+    );
+    expectPlainRecipe(text);
   });
 
   it("writes an Art filter without Highlight & Shadow, which doesn't apply to it", () => {

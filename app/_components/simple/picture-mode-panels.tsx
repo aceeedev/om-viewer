@@ -1,16 +1,18 @@
 /**
  * Panels for the picture modes without a wheel of their own: the standard modes (i-Enhance,
- * Vivid, Natural, Muted, Portrait, e-Portrait, Underwater), Monochrome, Art, and modes this app
- * doesn't recognize. Each is the tone curve (except Art), the white balance screen, then the mode's
- * settings as slider rows.
+ * Vivid, Natural, Muted, Portrait, e-Portrait, Underwater), Monochrome, Art, cameras without
+ * picture modes, and modes this app doesn't recognize. Each is the tone curve (except Art), the
+ * white balance screen, then the mode's settings as slider rows.
  */
 import {
+  E1_SATURATIONS,
   GRADATIONS,
   PICTURE_MODE_EFFECTS,
   type ArtProfile,
   type Gradation,
   type LabeledRange,
   type MonotoneProfile,
+  type PictureSettingsProfile,
   type Recipe,
   type StandardProfile,
 } from "@/lib/recipe";
@@ -81,6 +83,31 @@ export function MonotonePanel({ profile, recipe }: { profile: MonotoneProfile; r
       <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
         {bwFilter && bwFilter.id !== 0 && <SwatchRow label="Color Filter" choice={bwFilter} swatches={MONOTONE_FILTERS} />}
         {pictureTone && pictureTone.id !== 0 && <SwatchRow label="Toning" choice={pictureTone} swatches={TONING} />}
+        <SettingSlider label="Sharpness" setting={profile.sharpness} />
+        <SettingSlider label="Contrast" setting={profile.contrast} />
+        <NamedStepSlider label="Gradation" setting={gradationSetting(profile.gradation)} names={GRADATIONS} />
+        <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
+      </WhiteBalanceAndSliders>
+    </PanelRow>
+  );
+}
+
+/**
+ * Cameras without picture modes (the E-1, E-300 and some compacts): their own saturation, contrast
+ * and sharpness, with saturation by its step names on the E-1 (CS0 to CS4).
+ */
+export function PictureSettingsPanel({ profile, recipe }: { profile: PictureSettingsProfile; recipe: Recipe }) {
+  const { saturation, modifiedSaturation } = profile;
+  return (
+    <PanelRow notes={gradationNotes(profile.gradation)}>
+      <ToneCurvePanel tone={recipe.tone} />
+      <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
+        {saturation && "label" in saturation ? (
+          <NamedStepSlider label="Saturation" setting={saturation} names={E1_SATURATIONS} />
+        ) : (
+          <SettingSlider label="Saturation" setting={saturation} />
+        )}
+        {modifiedSaturation && <TextRow label="Modified Saturation" value={modifiedSaturation.label} />}
         <SettingSlider label="Sharpness" setting={profile.sharpness} />
         <SettingSlider label="Contrast" setting={profile.contrast} />
         <NamedStepSlider label="Gradation" setting={gradationSetting(profile.gradation)} names={GRADATIONS} />

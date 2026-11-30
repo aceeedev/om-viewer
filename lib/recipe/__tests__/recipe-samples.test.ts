@@ -36,21 +36,42 @@ function parseToneLevel(text: string): ToneLevels {
 }
 
 /**
- * Of the photos with "OLYMP" maker notes, recipes are only read from the ones that record a
- * picture mode (the E-330, E-400 and E-500). The others (E-1, E-300, E-10, E-20 and older
- * compacts) are only cross-checked by the parser's sample tests.
+ * Of the photos with "OLYMP" maker notes, recipes are only read from the ones with a picture mode
+ * (the E-330, E-400 and E-500) or picture settings (the E-1, E-300 and some compacts). The others
+ * (the E-10, E-20 and most compacts) are only cross-checked by the parser's sample tests.
  */
 const recipeFiles = sampleFiles.filter((file) => {
   const result = parseJpeg(readFileSync(path.join(SAMPLES_DIR, file)));
   if (!result.ok || result.metadata.makerNote.header !== "OLYMP") return true;
-  return result.metadata.makerNote.cameraSettings?.has(0x0520) ?? false;
+  return buildRecipe(result.metadata).profile.kind !== "unknown";
 });
+
+/**
+ * A setting as ExifTool prints it: "0 (min -2, max 2)", or on the E-1's saturation "CS2 (min CS0,
+ * max CS4)", which counts the steps up from the minimum. In picture settings (`inProfile`),
+ * settings stored with no range are left out and the E-1's saturation steps are named.
+ */
+function expectSetting(ours: Ranged | undefined, printed: string | undefined, inProfile = false) {
+  const cs = printed && /^CS(\d) \(min CS(\d), max CS(\d)\)$/.exec(printed);
+  if (cs) {
+    expect(ours && [ours.value - ours.min, 0, ours.max - ours.min]).toEqual(cs.slice(1).map(Number));
+    if (inProfile) expect(ours && "label" in ours ? ours.label : undefined).toBe(`CS${cs[1]}`);
+    return;
+  }
+  const theirs = printed === undefined ? undefined : parseRanged(printed);
+  const settable = theirs && (!inProfile || theirs.max > theirs.min) ? theirs : undefined;
+  expect(ours && { value: ours.value, min: ours.min, max: ours.max }).toEqual(settable);
+}
 
 /**
  * ExifTool prints Gradation as "Normal; User-Selected", or as just "Normal" where the camera
  * records no selection (the E-330 to E-500).
  */
-function expectGradation(gradation: Gradation | undefined, printed: string) {
+function expectGradation(gradation: Gradation | undefined, printed: string | undefined) {
+  if (printed === undefined) {
+    expect(gradation).toBeUndefined();
+    return;
+  }
   const [label, selection] = printed.split("; ");
   expect(gradation?.label).toBe(label);
   expect(gradation?.selection).toBe(selection);
@@ -109,6 +130,12 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     });
 
     it("picture mode and profile kind", () => {
+      if (printedIfAny("PictureMode") === undefined) {
+        // A camera without picture modes; the ones without picture settings either aren't tested.
+        expect(recipe.profile.kind).toBe("pictureSettings");
+        expect(recipe.profile.mode).toEqual({ id: -1, label: "Unknown" });
+        return;
+      }
       let label = printed("PictureMode").split("; ")[0];
       // ExifTool calls picture mode 17 "Art Mode", but with the art filter Off it's COLOR4 (#45).
       if (label === "Art Mode" && shotArtFilter() === undefined) label = "Color Profile 4";
@@ -120,7 +147,7 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
 
     it("profile controls", () => {
       const p = recipe.profile;
-      if (p.kind !== "art" && p.kind !== "unknown") {
+      if (p.kind !== "art" && p.kind !== "unknown" && p.kind !== "pictureSettings") {
         expect(p.contrast).toEqual(parseRanged(printed("PictureModeContrast")));
         expect(p.sharpness).toEqual(parseRanged(printed("PictureModeSharpness")));
       }
@@ -167,6 +194,16 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
           expect(p.effect?.label).toBe(printed("ArtFilterEffect").split("; ")[4]);
           break;
         }
+        case "pictureSettings": {
+          expectSetting(p.saturation, printedIfAny("CustomSaturation"), true);
+          expectSetting(p.contrast, printedIfAny("ContrastSetting"), true);
+          expectSetting(p.sharpness, printedIfAny("SharpnessSetting"), true);
+          const modified = printedIfAny("ModifiedSaturation");
+          expect(p.modifiedSaturation?.label).toBe(modified === "Off" ? undefined : modified);
+          const gradation = printedIfAny("Gradation");
+          expectGradation(p.gradation, gradation === "n/a" ? undefined : gradation);
+          break;
+        }
         case "unknown":
           throw new Error(`unexpected unknown profile for ${p.mode.label}`);
       }
@@ -180,14 +217,16 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
 
     it("white balance", () => {
       const wb = recipe.whiteBalance;
-      expect(wb.mode?.label).toBe(printed("WhiteBalance2"));
-      const temperature = printed("WhiteBalanceTemperature");
-      expect(wb.temperature).toBe(temperature === "Auto" ? undefined : Number(temperature));
+      expect(wb.mode?.label).toBe(printedIfAny("WhiteBalance2"));
+      const temperature = printedIfAny("WhiteBalanceTemperature");
+      expect(wb.temperature).toBe(temperature === undefined || temperature === "Auto" ? undefined : Number(temperature));
       const keepWarmColor: Record<string, boolean> = { Auto: true, "Auto (Keep Warm Color Off)": false };
       // The E-330 to E-500 write Auto but predate Keep Warm Color.
       expect(wb.keepWarmColor).toBe(header === "OLYMP" ? undefined : keepWarmColor[printed("WhiteBalance2")]);
+      // Only a two-value 0x0502 is a fine-tune; the E-1 and E-300 write one value (ExifTool's bracket).
       const fineTune = wb.fineTune && `${wb.fineTune.amber.value} ${wb.fineTune.green.value}`;
-      expect(fineTune).toBe(printedAny(FINE_TUNE_NAMES));
+      const printedFineTune = FINE_TUNE_NAMES.map(printedIfAny).find((v) => v !== undefined);
+      expect(fineTune).toBe(printedFineTune?.includes(" ") ? printedFineTune : undefined);
     });
 
     it("processing", () => {
@@ -197,17 +236,17 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       expect(pr.noiseFilter?.label).toBe(printedIfAny("NoiseFilter"));
       const noiseReduction = pr.noiseReduction && (pr.noiseReduction.length ? pr.noiseReduction.join(", ") : "(none)");
       expect(noiseReduction).toBe(printedIfAny("NoiseReduction"));
-      expectGradation(pr.gradation, printed("Gradation"));
+      expectGradation(pr.gradation, printedIfAny("Gradation"));
       expect(onOff(pr.distortionCorrection)).toBe(printedIfAny("DistortionCorrection"));
       expect(onOff(pr.shadingCompensation)).toBe(printedIfAny("ShadingCompensation"));
-      expect(pr.customSaturation).toEqual(parseRanged(printed("CustomSaturation")));
-      expect(pr.contrastSetting).toEqual(parseRanged(printed("ContrastSetting")));
-      expect(pr.sharpnessSetting).toEqual(parseRanged(printed("SharpnessSetting")));
+      expectSetting(pr.customSaturation, printedIfAny("CustomSaturation"));
+      expectSetting(pr.contrastSetting, printedIfAny("ContrastSetting"));
+      expectSetting(pr.sharpnessSetting, printedIfAny("SharpnessSetting"));
     });
 
     it("raw table names agree with exiftool", () => {
-      // The E-330 to E-500 record about 40 CameraSettings tags; newer bodies over 50.
-      expect(recipe.raw.length).toBeGreaterThan(header === "OLYMP" ? 30 : 50);
+      // Bodies with "OLYMP" maker notes record 15 to 40 CameraSettings tags; newer bodies over 50.
+      expect(recipe.raw.length).toBeGreaterThan(header === "OLYMP" ? 10 : 50);
       // Skip exiftool's decoded sub-structures (AF/subject-detect info), whose IDs restart at 0.
       const topLevel = section.filter((t) => t.id >= 0x0100);
       for (const tag of topLevel) {

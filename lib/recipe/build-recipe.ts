@@ -7,9 +7,11 @@ import {
   CameraSettingsTag as Tag,
   COLOR_PROFILE_HUES,
   COLOR_SPACES,
+  E1_SATURATIONS,
   FILM_GRAIN,
   GRADATION_SELECTION,
   GRADATIONS,
+  MODIFIED_SATURATIONS,
   MONOCHROME_COLORS,
   MONOCHROME_FILTERS,
   NOISE_FILTERS,
@@ -25,6 +27,7 @@ import type {
   Gradation,
   LabeledRange,
   PictureMode,
+  PictureSettingsProfile,
   Processing,
   Profile,
   Ranged,
@@ -57,7 +60,7 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
   const hasKeepWarmColor = metadata.makerNote.header !== "OLYMP";
 
   return {
-    profile: readProfile(cs, gradation),
+    profile: readProfile(cs, gradation, exif.model),
     tone: readTone(ints(cs, Tag.ToneLevel)),
     whiteBalance: readWhiteBalance(cs, hasKeepWarmColor),
     processing: readProcessing(cs, gradation),
@@ -119,7 +122,7 @@ function artFilterId(cs: Ifd): number {
   return ints(cs, Tag.ArtFilter)?.[0] || ints(cs, Tag.MagicFilter)?.[0] || 0;
 }
 
-function readProfile(cs: Ifd, gradation: Gradation | undefined): Profile {
+function readProfile(cs: Ifd, gradation: Gradation | undefined, model: string | undefined): Profile {
   const mode = readPictureMode(cs);
   const contrast = rangedAt(ints(cs, Tag.PictureModeContrast));
   const sharpness = rangedAt(ints(cs, Tag.PictureModeSharpness));
@@ -135,6 +138,11 @@ function readProfile(cs: Ifd, gradation: Gradation | undefined): Profile {
       filter: choice(artFilter, ART_FILTERS),
       effect: choice(ints(cs, Tag.ArtFilterEffect)?.[4], ART_FILTER_EFFECTS),
     };
+  }
+
+  if (id === -1) {
+    const settings = readPictureSettings(cs, gradation, model);
+    if (settings) return settings;
   }
 
   if ((id >= 9 && id <= 11) || isColorProfile4(cs, id)) {
@@ -204,6 +212,37 @@ function readProfile(cs: Ifd, gradation: Gradation | undefined): Profile {
   }
 
   return { kind: "unknown", mode };
+}
+
+/**
+ * The settings of a camera without picture modes (the E-1, E-300 and some compacts), which record
+ * their own saturation, contrast and sharpness instead. Undefined when none of them has a range,
+ * as on compacts that couldn't change them.
+ */
+function readPictureSettings(
+  cs: Ifd,
+  gradation: Gradation | undefined,
+  model: string | undefined,
+): PictureSettingsProfile | undefined {
+  const settable = <T extends Ranged>(r: T | undefined) => (r && r.max > r.min ? r : undefined);
+  const saturationValues = ints(cs, Tag.CustomSaturation);
+  const saturation = settable(
+    model === "E-1" ? labeledRange(saturationValues, E1_SATURATIONS) : rangedAt(saturationValues),
+  );
+  const contrast = settable(rangedAt(ints(cs, Tag.ContrastSetting)));
+  const sharpness = settable(rangedAt(ints(cs, Tag.SharpnessSetting)));
+  if (!saturation && !contrast && !sharpness) return undefined;
+
+  const modified = int(cs, Tag.ModifiedSaturation);
+  return {
+    kind: "pictureSettings",
+    mode: readPictureMode(cs),
+    saturation,
+    modifiedSaturation: modified ? choice(modified, MODIFIED_SATURATIONS) : undefined,
+    contrast,
+    sharpness,
+    gradation: settable(gradation),
+  };
 }
 
 /**

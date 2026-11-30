@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { parseJpeg } from "@/lib/exif";
 import { buildRecipe, type Recipe } from "@/lib/recipe";
-import { buildMakerNote, buildOmJpeg, sampleCameraSettings, type Field } from "@/lib/exif/__tests__/helpers/build-jpeg";
+import {
+  buildMakerNote,
+  buildOmJpeg,
+  sampleCameraSettings,
+  type Field,
+  type OmJpegOptions,
+} from "@/lib/exif/__tests__/helpers/build-jpeg";
 
 /** sampleCameraSettings with some tags replaced or added. */
 function withSettings(overrides: Field[]): Field[] {
@@ -9,8 +15,8 @@ function withSettings(overrides: Field[]): Field[] {
   return [...sampleCameraSettings.filter((f) => !replaced.has(f.tag)), ...overrides];
 }
 
-function recipeFor(cameraSettings: Field[]): Recipe {
-  const result = parseJpeg(buildOmJpeg({ cameraSettings }));
+function recipeFor(cameraSettings: Field[], options: OmJpegOptions = {}): Recipe {
+  const result = parseJpeg(buildOmJpeg({ cameraSettings, ...options }));
   if (!result.ok) throw new Error(result.error.message);
   return buildRecipe(result.metadata);
 }
@@ -135,6 +141,62 @@ describe("buildRecipe on synthetic maker notes", () => {
       kind: "art",
       mode: { id: 0, label: "Unknown (0)" },
       filter: { id: 29, label: "Fragmented" },
+    });
+  });
+
+  describe("a camera without picture modes", () => {
+    /** CameraSettings as the E-1 to E-300 write them: no picture mode, their own settings. */
+    const settings = (...overrides: Field[]): Field[] => {
+      const base: Field[] = [
+        { tag: 0x0500, type: "u16", value: [0] },
+        { tag: 0x0503, type: "s16", value: [1, -2, 2] },
+        { tag: 0x0504, type: "u16", value: [0] },
+        { tag: 0x0505, type: "s16", value: [-1, -2, 2] },
+        { tag: 0x0506, type: "s16", value: [0, -2, 2] },
+      ];
+      const replaced = new Set(overrides.map((f) => f.tag));
+      return [...base.filter((f) => !replaced.has(f.tag)), ...overrides];
+    };
+    const olymp = { header: "OLYMP", subIfdAs: "embedded" } as const;
+
+    it("reads its saturation, contrast, sharpness and Gradation as picture settings", () => {
+      const recipe = recipeFor(settings({ tag: 0x050f, type: "s16", value: [1, -1, 1] }), { ...olymp, model: "E-300" });
+      expect(recipe.profile).toEqual({
+        kind: "pictureSettings",
+        mode: { id: -1, label: "Unknown" },
+        saturation: { value: 1, min: -2, max: 2 },
+        modifiedSaturation: undefined,
+        contrast: { value: -1, min: -2, max: 2 },
+        sharpness: { value: 0, min: -2, max: 2 },
+        gradation: { value: 1, min: -1, max: 1, label: "High Key" },
+      });
+    });
+
+    it("names the E-1's saturation steps CS0 to CS4, and reads its color mode", () => {
+      const recipe = recipeFor(
+        settings(
+          { tag: 0x0503, type: "s16", value: [-2, -2, 2] },
+          { tag: 0x0504, type: "u16", value: [4] },
+          { tag: 0x0506, type: "s16", value: [-3, -3, 3] },
+        ),
+        { ...olymp, model: "E-1" },
+      );
+      expect(recipe.profile).toMatchObject({
+        kind: "pictureSettings",
+        saturation: { value: -2, min: -2, max: 2, label: "CS0" },
+        modifiedSaturation: { id: 4, label: "CM4 (Skin Tones)" },
+        sharpness: { value: -3, min: -3, max: 3 },
+      });
+    });
+
+    it("leaves out settings stored with no range, and has no picture settings without one", () => {
+      const noRange = (tag: number): Field => ({ tag, type: "s16", value: [0, 0, 0] });
+      // The C-60Z can't change its saturation; the AZ-1 can't change any of the three.
+      const c60z = recipeFor(settings(noRange(0x0503), { tag: 0x050f, type: "s16", value: [0, 0, 0] }), olymp);
+      expect(c60z.profile).toMatchObject({ kind: "pictureSettings", saturation: undefined, gradation: undefined });
+      expect(c60z.profile).toMatchObject({ contrast: { value: -1 } });
+      const az1 = recipeFor(settings(noRange(0x0503), noRange(0x0505), noRange(0x0506)), olymp);
+      expect(az1.profile).toEqual({ kind: "unknown", mode: { id: -1, label: "Unknown" } });
     });
   });
 
