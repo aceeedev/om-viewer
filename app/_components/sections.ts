@@ -91,6 +91,14 @@ export function pictureModeName(mode: PictureMode): string {
   return MANUAL_MODE_NAMES[mode.id] ?? mode.label;
 }
 
+/**
+ * The shot's mode as the page names it: "Art Mode" for every art-filter shot, whatever picture
+ * mode the camera stored with it (the E-M10 Mark IV stores Natural), and otherwise the picture mode.
+ */
+export function profileName(profile: Profile): string {
+  return profile.kind === "art" ? "Art Mode" : pictureModeName(profile.mode);
+}
+
 /** The controls the shot's picture mode lets you edit, grouped as on the camera. */
 export function profileSections(profile: Profile): Section[] {
   const picture = (extra: (Row | undefined)[] = []): Section => ({
@@ -190,7 +198,7 @@ export function fullSections(recipe: Recipe): Section[] {
   const sections: Section[] = [
     {
       title: "Picture mode",
-      rows: [{ label: "Mode", value: pictureModeName(profile.mode) }],
+      rows: [{ label: "Mode", value: profileName(profile) }],
     },
     ...profileSections(profile),
     toneSection(recipe.tone),

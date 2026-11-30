@@ -246,6 +246,16 @@ describe("recipeText", () => {
     expectPlainRecipe(text);
   });
 
+  it("names an art filter stored with Natural Art Mode, not Natural", () => {
+    const text = recipeText(
+      recipe(
+        { kind: "art", mode: { id: 2, label: "Natural" }, filter: { id: 6, label: "Grainy Film" } },
+        { whiteBalance: { mode: { id: 0, label: "Auto" }, keepWarmColor: true } },
+      ),
+    );
+    expect(text.split("\n").slice(0, 2)).toEqual(["OM SYSTEM PEN · Art Mode", "Art Filter: Grainy Film"]);
+  });
+
   it("writes only what applies to every mode for a mode it doesn't know", () => {
     const text = recipeText(
       recipe(
@@ -268,11 +278,13 @@ describe("recipeText", () => {
     expect(text).not.toContain("Sharpness");
   });
 
-  it("names the brand only for OM System cameras", () => {
+  it("names the camera by the brand printed on it and the model as it's sold", () => {
     const mode = { kind: "unknown", mode: { id: 99, label: "Unknown (99)" } } as const;
-    expect(recipeText(recipe(mode, { camera: { make: "OLYMPUS CORPORATION", model: "E-M1MarkIII" } }))).toBe(
-      "E-M1MarkIII · Unknown (99)",
-    );
+    const title = (make: string | undefined, model: string) => recipeText(recipe(mode, { camera: { make, model } }));
+    expect(title("OLYMPUS CORPORATION", "E-M10MarkIV")).toBe("OLYMPUS OM-D E-M10 Mark IV · Unknown (99)");
+    expect(title("OM Digital Solutions", "OM-1MarkII")).toBe("OM SYSTEM OM-1 Mark II · Unknown (99)");
+    expect(title("OM Digital Solutions", "OM-3ASTRO")).toBe("OM SYSTEM OM-3 ASTRO · Unknown (99)");
+    expect(title(undefined, "OM-3")).toBe("OM-3 · Unknown (99)");
     expect(recipeText(recipe(mode, { camera: {} }))).toBe("Unknown (99)");
   });
 

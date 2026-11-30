@@ -103,7 +103,7 @@ function pictureModeSlot(id: number): number | undefined {
 /**
  * COLOR4 is stored as picture mode 17, which ExifTool calls "Art Mode", with the art filter Off
  * (checked on PEN photos shot in COLOR4, with and without hues changed, issue #45). With an art
- * filter set, 17 is still read as Art.
+ * filter set, `readProfile` reads any picture mode as Art.
  */
 function isColorProfile4(cs: Ifd, id: number): boolean {
   return id === 17 && !ints(cs, Tag.ArtFilter)?.[0];
@@ -114,6 +114,18 @@ function readProfile(cs: Ifd, gradation: Gradation | undefined): Profile {
   const contrast = rangedAt(ints(cs, Tag.PictureModeContrast));
   const sharpness = rangedAt(ints(cs, Tag.PictureModeSharpness));
   const id = mode.id;
+
+  // An art filter decides the look whatever picture mode is stored with it: the E-M10 Mark IV
+  // stores Natural, older bodies may store 17 ("Art Mode").
+  const artFilter = ints(cs, Tag.ArtFilter)?.[0];
+  if (artFilter) {
+    return {
+      kind: "art",
+      mode,
+      filter: choice(artFilter, ART_FILTERS),
+      effect: choice(ints(cs, Tag.ArtFilterEffect)?.[4], ART_FILTER_EFFECTS),
+    };
+  }
 
   if ((id >= 9 && id <= 11) || isColorProfile4(cs, id)) {
     const cp = ints(cs, Tag.ColorProfileSettings);
@@ -166,15 +178,6 @@ function readProfile(cs: Ifd, gradation: Gradation | undefined): Profile {
       bwFilter: choice(int(cs, Tag.PictureModeBWFilter), BW_FILTERS),
       pictureTone: choice(int(cs, Tag.PictureModeTone), PICTURE_TONES),
       gradation,
-    };
-  }
-
-  if (id === 17) {
-    return {
-      kind: "art",
-      mode,
-      filter: choice(ints(cs, Tag.ArtFilter)?.[0], ART_FILTERS),
-      effect: choice(ints(cs, Tag.ArtFilterEffect)?.[4], ART_FILTER_EFFECTS),
     };
   }
 
@@ -349,10 +352,11 @@ function labeledRange(values: number[] | undefined, labels: Record<string, strin
   return { ...ranged, label: labels[key] ?? `Unknown (${key})` };
 }
 
+/** The label of each bit that's set. An unknown bit is "[4]", as ExifTool prints it (bit 4 on the TG-7). */
 function bitLabels(value: number, labels: Record<number, string>): string[] {
   const out: string[] = [];
   for (let bit = 0; bit < 16; bit++) {
-    if (value & (1 << bit)) out.push(labels[bit] ?? `Bit ${bit}`);
+    if (value & (1 << bit)) out.push(labels[bit] ?? `[${bit}]`);
   }
   return out;
 }

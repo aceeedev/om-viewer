@@ -51,6 +51,7 @@ export const CAMERA_SETTINGS_TAG_NAMES: Record<number, string> = {
   0x0201: "AELock",
   0x0202: "MeteringMode",
   0x0203: "ExposureShift",
+  0x0204: "NDFilter",
   0x0300: "MacroMode",
   0x0301: "FocusMode",
   0x0302: "FocusProcess",

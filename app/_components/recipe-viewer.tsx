@@ -5,6 +5,7 @@ import type { Recipe } from "@/lib/recipe";
 import { randomSample, samplePath, type SamplePhoto } from "@/lib/sample-photos";
 import { photoOpenEvent, track, type OpenMethod } from "./analytics-events";
 import { DROP_WORDING, DropZone, PHONE_WORDING } from "./drop-zone";
+import * as fmt from "./format";
 import { FullView } from "./full-view";
 import { loadPhotoFile, loadPhotoUrl, type LoadResult } from "./load-photo";
 import { SampleCredit, SampleSourceNote, TrySampleButton } from "./samples";
@@ -206,7 +207,9 @@ export function RecipeViewer() {
   }
 
   const { recipe, fileName, sample } = state;
-  const cameraLine = [recipe.camera.model, recipe.lens.model].filter(Boolean).join(" · ");
+  const cameraLine = [recipe.camera.model && fmt.cameraModel(recipe.camera.model), recipe.lens.model]
+    .filter(Boolean)
+    .join(" · ");
   const summary = exposureSummary(recipe);
 
   const selectView = (next: View) => {

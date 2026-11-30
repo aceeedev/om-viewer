@@ -112,6 +112,16 @@ describe("buildRecipe on synthetic maker notes", () => {
     });
   });
 
+  it("reads an art filter stored with another picture mode as Art", () => {
+    // The E-M10 Mark IV stores Natural with the art filter (Grainy Film here).
+    const recipe = recipeFor(withSettings([mode(2), { tag: 0x0529, type: "u16", value: [6, 1280, 0, 0] }]));
+    expect(recipe.profile).toMatchObject({
+      kind: "art",
+      mode: { id: 2, label: "Natural" },
+      filter: { id: 6, label: "Grainy Film" },
+    });
+  });
+
   it("gives i-Enhance its effect and other standard modes none", () => {
     const effect: Field = { tag: 0x052d, type: "s16", value: [1, -1, 1] };
     const iEnhance = recipeFor(withSettings([mode(5), effect]));
@@ -150,6 +160,12 @@ describe("buildRecipe on synthetic maker notes", () => {
       noiseReduction: ["Noise Reduction", "Noise Filter"],
       gradation: { value: 0, min: -1, max: 1, label: "Normal", selection: "User-Selected" },
     });
+  });
+
+  it("labels a noise reduction bit it doesn't know the way ExifTool does", () => {
+    // The TG-7 sets bit 4, which ExifTool doesn't name either.
+    const recipe = recipeFor(withSettings([{ tag: 0x050a, type: "u16", value: [0b10001] }]));
+    expect(recipe.processing.noiseReduction).toEqual(["Noise Reduction", "[4]"]);
   });
 
   it("reads Keep Warm Color from the Auto white balance mode", () => {

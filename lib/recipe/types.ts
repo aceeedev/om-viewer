@@ -87,8 +87,10 @@ export interface MonotoneProfile extends ProfileBase {
   gradation?: Gradation;
 }
 
+/** A shot with an art filter set, whatever picture mode was stored with it. */
 export interface ArtProfile {
   kind: "art";
+  /** The picture mode stored with the shot, which the art filter overrides (Natural on the E-M10 Mark IV). */
   mode: PictureMode;
   filter?: Choice;
   effect?: Choice;

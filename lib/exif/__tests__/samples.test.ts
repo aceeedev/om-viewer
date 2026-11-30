@@ -80,22 +80,30 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
 
     it("parses as an OM System JPEG", () => {
       expect(result.ok).toBe(true);
-      expect(metadata.makerNote.header).toBe("OM SYSTEM");
+      // OM System bodies write "OM SYSTEM"; the E-M10 Mark IV still writes "OLYMPUS". The tests
+      // below check the values found under either header against exiftool.
+      expect(["OM SYSTEM", "OLYMPUS"]).toContain(metadata.makerNote.header);
       expect(metadata.makerNote.cameraSettings).toBeDefined();
       expect(metadata.makerNote.equipment).toBeDefined();
     });
 
     it("EXIF basics match", () => {
       const e = metadata.exif;
-      const want = (key: string) => (record[key] as ExiftoolTag | undefined)?.val;
+      // exiftool prints a blank text tag as "", and an unknown date or offset as spaces around
+      // colons ("   :  "); the parser leaves both out.
+      const want = (key: string) => {
+        const val = (record[key] as ExiftoolTag | undefined)?.val;
+        return typeof val === "string" && /^[\s:]*$/.test(val) ? undefined : val;
+      };
       expect(e.make).toBe(want("IFD0:Make"));
       expect(e.model).toBe(want("IFD0:Model"));
       expect(e.software).toBe(want("IFD0:Software"));
       expect(e.lensModel).toBe(want("ExifIFD:LensModel"));
       expect(e.exposureTime).toBeCloseTo(want("ExifIFD:ExposureTime") as number, 9);
-      expect(e.fNumber).toBe(want("ExifIFD:FNumber"));
+      // exiftool -n rounds to 10 significant digits, which shows on odd rationals (1.1990033591975868).
+      expect(e.fNumber).toBeCloseTo(want("ExifIFD:FNumber") as number, 9);
       expect(e.iso).toBe(want("ExifIFD:ISO"));
-      expect(e.focalLength).toBe(want("ExifIFD:FocalLength"));
+      expect(e.focalLength).toBeCloseTo(want("ExifIFD:FocalLength") as number, 9);
       expect(e.exposureCompensation).toBeCloseTo(want("ExifIFD:ExposureCompensation") as number, 9);
       expect(e.dateTimeOriginal).toBe(want("ExifIFD:DateTimeOriginal"));
       expect(e.offsetTimeOriginal).toBe(want("ExifIFD:OffsetTimeOriginal"));

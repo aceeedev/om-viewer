@@ -11,6 +11,26 @@ describe("format", () => {
     expect(fmt.level(-4)).toBe("−4");
   });
 
+  it("names each camera model as it's sold", () => {
+    expect(fmt.cameraModel("PEN")).toBe("PEN");
+    expect(fmt.cameraModel("OM-3")).toBe("OM-3");
+    expect(fmt.cameraModel("OM-3ASTRO")).toBe("OM-3 ASTRO");
+    expect(fmt.cameraModel("OM-1MarkII")).toBe("OM-1 Mark II");
+    expect(fmt.cameraModel("OM-5MarkII")).toBe("OM-5 Mark II");
+    expect(fmt.cameraModel("E-M10MarkIV")).toBe("OM-D E-M10 Mark IV");
+    expect(fmt.cameraModel("E-M1MarkIII")).toBe("OM-D E-M1 Mark III");
+    expect(fmt.cameraModel("TG-7")).toBe("TG-7");
+    expect(fmt.cameraModel("E-P7")).toBe("E-P7");
+  });
+
+  it("names the brand printed on OM System and Olympus cameras only", () => {
+    expect(fmt.cameraBrand("OM Digital Solutions")).toBe("OM SYSTEM");
+    expect(fmt.cameraBrand("OLYMPUS CORPORATION")).toBe("OLYMPUS");
+    expect(fmt.cameraBrand("OLYMPUS IMAGING CORP.")).toBe("OLYMPUS");
+    expect(fmt.cameraBrand("Panasonic")).toBeUndefined();
+    expect(fmt.cameraBrand(undefined)).toBeUndefined();
+  });
+
   it("prints exposure compensation to one decimal, as the camera does", () => {
     expect(fmt.evLevel(0.3333)).toBe("+0.3");
     expect(fmt.evLevel(-2 / 3)).toBe("−0.7");
