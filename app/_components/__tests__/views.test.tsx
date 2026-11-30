@@ -8,7 +8,7 @@ import { buildRecipe, type Recipe } from "@/lib/recipe";
 import { SAMPLES_DIR, sampleFiles } from "@/lib/test-utils/samples";
 import { FullView } from "../full-view";
 import { LoadError, RecipeViewer } from "../recipe-viewer";
-import { pictureModeName, profileSections } from "../sections";
+import { profileName, profileSections } from "../sections";
 import { SimpleView } from "../simple-view";
 import { DIMMED_TEXT } from "../simple/panel-column";
 import { SCREEN_BACKGROUND, WHITE, contrast, hex, over, themeColor, type Rgb } from "./helpers/contrast";
@@ -336,6 +336,16 @@ describe("SimpleView", () => {
     expect(text(<SimpleView recipe={noEffect} />)).toContain("Effect Off");
   });
 
+  it("shows an art filter stored with Natural as Art Mode, not Natural", () => {
+    // The E-M10 Mark IV stores Natural with its art filters.
+    const recipe = syntheticRecipe([mode(2), { tag: 0x0529, type: "u16", value: [6, 1280, 0, 0] }]);
+    const simple = <SimpleView recipe={recipe} />;
+    expect(headings(simple)[0]).toBe("2 Art Mode");
+    expect(text(simple)).toContain("Art Filter Grainy Film");
+    expect(renderToStaticMarkup(simple)).not.toContain("Highlight &amp; Shadow");
+    expect(text(<FullView recipe={recipe} />)).toMatch(/Mode Art Mode .*Filter Grainy Film/);
+  });
+
   it("puts screens two to a row on phones (one below 360px), each scaled to its own column, with larger text on narrow ones", () => {
     for (const id of [9, 7, 12, "art", 99] as const) {
       const html = renderToStaticMarkup(<SimpleView recipe={syntheticRecipe(modeSettings(id))} />);
@@ -535,8 +545,8 @@ describe.skipIf(sampleFiles.length === 0)("views render every sample", () => {
     const recipe = buildRecipe(result.metadata);
     const simple = text(<SimpleView recipe={recipe} />);
     const full = text(<FullView recipe={recipe} />);
-    expect(simple).toContain(pictureModeName(recipe.profile.mode));
-    expect(full).toContain(pictureModeName(recipe.profile.mode));
+    expect(simple).toContain(profileName(recipe.profile));
+    expect(full).toContain(profileName(recipe.profile));
     expect(full).toContain("All maker-note values");
   });
 });

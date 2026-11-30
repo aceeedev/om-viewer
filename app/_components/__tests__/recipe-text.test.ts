@@ -246,6 +246,16 @@ describe("recipeText", () => {
     expectPlainRecipe(text);
   });
 
+  it("names an art filter stored with Natural Art Mode, not Natural", () => {
+    const text = recipeText(
+      recipe(
+        { kind: "art", mode: { id: 2, label: "Natural" }, filter: { id: 6, label: "Grainy Film" } },
+        { whiteBalance: { mode: { id: 0, label: "Auto" }, keepWarmColor: true } },
+      ),
+    );
+    expect(text.split("\n").slice(0, 2)).toEqual(["OM SYSTEM PEN · Art Mode", "Art Filter: Grainy Film"]);
+  });
+
   it("writes only what applies to every mode for a mode it doesn't know", () => {
     const text = recipeText(
       recipe(

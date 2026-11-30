@@ -1,6 +1,6 @@
 import type { Recipe } from "@/lib/recipe";
 import { CopyRecipeButton } from "./copy-recipe-button";
-import { pictureModeName } from "./sections";
+import { profileName } from "./sections";
 import { ColorCreatorPanel } from "./simple/color-creator-panel";
 import { ColorProfilePanel } from "./simple/color-profile-panel";
 import { MonochromeProfilePanel } from "./simple/monochrome-profile-panel";
@@ -17,7 +17,7 @@ export function SimpleView({ recipe }: { recipe: Recipe }) {
     <div className="flex flex-col gap-6">
       <div>
         <p className="text-xs font-semibold font-stretch-expanded uppercase tracking-widest text-zinc-500">Picture mode</p>
-        <h2 className="text-2xl font-extrabold font-stretch-expanded">{pictureModeName(profile.mode)}</h2>
+        <h2 className="text-2xl font-extrabold font-stretch-expanded">{profileName(profile)}</h2>
       </div>
       <ModePanels recipe={recipe} />
       <CopyRecipeButton recipe={recipe} />

@@ -38,12 +38,14 @@ function parseToneLevel(text: string): ToneLevels {
 /** Tag 0x0502: ExifTool 13.60 and later call it WhiteBalanceFineTune; earlier versions, WhiteBalanceBracket. */
 const FINE_TUNE_NAMES = ["WhiteBalanceFineTune", "WhiteBalanceBracket"];
 
-function expectedKind(label: string): Profile["kind"] {
+/** `artFilter` is ExifTool's ArtFilter, if the photo has one. */
+function expectedKind(label: string, artFilter: string | undefined): Profile["kind"] {
+  // An art filter sets the look whatever picture mode is stored with it (Natural on the E-M10 Mark IV).
+  if (artFilter !== undefined && !artFilter.startsWith("Off")) return "art";
   if (label.startsWith("Color Profile")) return "colorProfile";
   if (label.startsWith("Monochrome Profile")) return "monochromeProfile";
   if (label === "Color Creator") return "colorCreator";
   if (label === "Monotone" || label === "Sepia") return "monotone";
-  if (label === "Art Mode") return "art";
   return "standard";
 }
 
@@ -74,7 +76,8 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       // ExifTool calls picture mode 17 "Art Mode", but with the art filter Off it's COLOR4 (#45).
       if (label === "Art Mode" && printed("ArtFilter").startsWith("Off")) label = "Color Profile 4";
       expect(recipe.profile.mode.label).toBe(label);
-      expect(recipe.profile.kind).toBe(expectedKind(label));
+      const artFilter = section.find((t) => t.key === "Olympus:ArtFilter")?.val;
+      expect(recipe.profile.kind).toBe(expectedKind(label, artFilter === undefined ? undefined : String(artFilter)));
       const slot = /(\d)$/.exec(label)?.[1];
       expect(recipe.profile.mode.slot).toBe(slot === undefined ? undefined : Number(slot));
     });
@@ -125,6 +128,7 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
         }
         case "art": {
           expect(p.filter?.label).toBe(printed("ArtFilter").split("; ")[0]);
+          expect(p.effect?.label).toBe(printed("ArtFilterEffect").split("; ")[4]);
           break;
         }
         case "unknown":

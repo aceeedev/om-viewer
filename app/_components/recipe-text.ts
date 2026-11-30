@@ -10,7 +10,7 @@
  */
 import type { Choice, LabeledRange, Profile, Ranged, Recipe, ToneLevels, WhiteBalance } from "@/lib/recipe";
 import * as fmt from "./format";
-import { pictureModeName, whiteBalanceMode } from "./sections";
+import { profileName, whiteBalanceMode } from "./sections";
 import { FILTERS } from "./simple/filter-wheel";
 import { MONOTONE_FILTERS, TONING, type Swatch } from "./simple/swatch-row";
 
@@ -50,7 +50,7 @@ function swatch(label: string, choice: Choice, swatches: readonly Swatch[]): Lin
 function title(recipe: Recipe): string {
   const { make, model } = recipe.camera;
   const camera = [make?.startsWith(OM_MAKE) ? "OM SYSTEM" : undefined, model].filter(Boolean).join(" ");
-  return [camera, pictureModeName(recipe.profile.mode)].filter(Boolean).join(" · ");
+  return [camera, profileName(recipe.profile)].filter(Boolean).join(" · ");
 }
 
 /**
