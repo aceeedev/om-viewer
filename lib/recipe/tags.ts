@@ -245,6 +245,27 @@ export const GRADATION_SELECTION: Record<number, string> = {
   1: "Auto-Override",
 };
 
+/**
+ * The E-1's saturation (0x0503), keyed by "value min max". ExifTool names its steps CS0 to CS4,
+ * counting up from the minimum; other bodies print the plain level.
+ */
+export const E1_SATURATIONS: Record<string, string> = {
+  "-2 -2 2": "CS0",
+  "-1 -2 2": "CS1",
+  "0 -2 2": "CS2",
+  "1 -2 2": "CS3",
+  "2 -2 2": "CS4",
+};
+
+/** ModifiedSaturation (0x0504): the E-1's color modes. */
+export const MODIFIED_SATURATIONS: Record<number, string> = {
+  0: "Off",
+  1: "CM1 (Red Enhance)",
+  2: "CM2 (Green Enhance)",
+  3: "CM3 (Blue Enhance)",
+  4: "CM4 (Skin Tones)",
+};
+
 export const ART_FILTERS: Record<number, string> = {
   0: "Off",
   1: "Soft Focus",

@@ -68,6 +68,8 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
 
   describe.each(sampleFiles)("%s", (file) => {
     const record = exiftool.get(file)!;
+    const hasCameraSettings = "Olympus:CameraSettingsVersion" in record;
+    const hasEquipment = "Olympus:EquipmentVersion" in record;
     let result: ReadResult;
     let metadata: PhotoMetadata;
 
@@ -80,24 +82,28 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
 
     it("parses as an OM System JPEG", () => {
       expect(result.ok).toBe(true);
-      // OM System bodies write "OM SYSTEM"; the E-M10 Mark IV still writes "OLYMPUS". The tests
-      // below check the values found under either header against exiftool.
-      expect(["OM SYSTEM", "OLYMPUS"]).toContain(metadata.makerNote.header);
-      expect(metadata.makerNote.cameraSettings).toBeDefined();
-      expect(metadata.makerNote.equipment).toBeDefined();
+      // OM System bodies write "OM SYSTEM", Olympus ones from 2007 on "OLYMPUS", and older ones
+      // "OLYMP". The tests below check the values found under any of them against exiftool.
+      expect(["OM SYSTEM", "OLYMPUS", "OLYMP"]).toContain(metadata.makerNote.header);
+      // The E-10, E-20 and older compacts keep all their settings in the main maker-note IFD.
+      expect(metadata.makerNote.cameraSettings !== undefined).toBe(hasCameraSettings);
+      expect(metadata.makerNote.equipment !== undefined).toBe(hasEquipment);
     });
 
     it("EXIF basics match", () => {
       const e = metadata.exif;
       // exiftool prints a blank text tag as "", and an unknown date or offset as spaces around
-      // colons ("   :  "); the parser leaves both out.
+      // colons ("   :  ") or as zeros ("0000:00:00 00:00:00"); the parser leaves them all out.
       const want = (key: string) => {
         const val = (record[key] as ExiftoolTag | undefined)?.val;
-        return typeof val === "string" && /^[\s:]*$/.test(val) ? undefined : val;
+        return typeof val === "string" && /^[\s:0]*$/.test(val) ? undefined : val;
       };
       expect(e.make).toBe(want("IFD0:Make"));
       expect(e.model).toBe(want("IFD0:Model"));
-      expect(e.software).toBe(want("IFD0:Software"));
+      // exiftool's JSON turns firmware like "1.0" (older compacts) into the number 1.
+      const software = want("IFD0:Software");
+      if (typeof software === "number") expect(Number(e.software)).toBe(software);
+      else expect(e.software).toBe(software);
       expect(e.lensModel).toBe(want("ExifIFD:LensModel"));
       expect(e.exposureTime).toBeCloseTo(want("ExifIFD:ExposureTime") as number, 9);
       // exiftool -n rounds to 10 significant digits, which shows on odd rationals (1.1990033591975868).
@@ -109,21 +115,24 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
       expect(e.offsetTimeOriginal).toBe(want("ExifIFD:OffsetTimeOriginal"));
     });
 
-    it("every CameraSettings tag in 0x0500-0x05ff matches", () => {
+    it.skipIf(!hasCameraSettings)("every CameraSettings tag in 0x0500-0x05ff matches", () => {
       const expected = exiftoolSection(record, "Olympus:CameraSettingsVersion").filter(
         (t) => t.id >= 0x0500 && t.id <= 0x05ff,
       );
       const ours = [...metadata.makerNote.cameraSettings!.values()].filter(
         (e) => e.tag >= 0x0500 && e.tag <= 0x05ff,
       );
-      expect(expected.length, "exiftool CameraSettings 0x05xx tags").toBeGreaterThan(20);
+      // Bodies with "OLYMP" maker notes record far fewer (14 on the E-1, none on the μ820).
+      if (metadata.makerNote.header !== "OLYMP") {
+        expect(expected.length, "exiftool CameraSettings 0x05xx tags").toBeGreaterThan(20);
+      }
       expect(ours.map((e) => hex(e.tag)).sort()).toEqual(expected.map((t) => hex(t.id)).sort());
       for (const t of expected) {
         expectSameValue(metadata.makerNote.cameraSettings!.get(t.id)!, t.val, `CameraSettings ${hex(t.id)}`);
       }
     });
 
-    it("Equipment text tags match", () => {
+    it.skipIf(!hasEquipment)("Equipment text tags match", () => {
       const equipment: Ifd = metadata.makerNote.equipment!;
       const expected = exiftoolSection(record, "Olympus:EquipmentVersion");
       const textTags = [...equipment.values()].filter((e) => e.value.kind === "ascii");

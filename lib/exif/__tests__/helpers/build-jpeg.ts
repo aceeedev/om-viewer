@@ -1,6 +1,7 @@
 /**
  * Tiny TIFF/EXIF/maker-note writer for tests, so parser tests don't depend on real photos.
  */
+import type { MakerNoteHeader } from "@/lib/exif";
 
 export type Field =
   | { tag: number; type: "ascii"; value: string }
@@ -155,13 +156,23 @@ export function buildTiff(ifd0: Field[], le = true): Uint8Array<ArrayBuffer> {
   return w.toUint8Array();
 }
 
+/**
+ * A maker note with the given main IFD. "OLYMP" has no byte-order mark, and its value offsets count
+ * from the TIFF header, so it needs `tiffOffset`: where the maker note will sit in the TIFF block.
+ */
 export function buildMakerNote(
-  header: "OM SYSTEM" | "OLYMPUS",
+  header: MakerNoteHeader,
   main: Field[],
   le = true,
-  version = header === "OM SYSTEM" ? 4 : 3,
+  version = { "OM SYSTEM": 4, OLYMPUS: 3, OLYMP: 2 }[header],
+  tiffOffset = 0,
 ): Uint8Array<ArrayBuffer> {
   const w = new Writer(le);
+  if (header === "OLYMP") {
+    w.bytes([..."OLYMP"].map((c) => c.charCodeAt(0)).concat([0, version, 0]));
+    writeIfd(w, main, -tiffOffset);
+    return w.toUint8Array();
+  }
   if (header === "OM SYSTEM") w.bytes([..."OM SYSTEM"].map((c) => c.charCodeAt(0)).concat([0, 0, 0]));
   else w.bytes([..."OLYMPUS"].map((c) => c.charCodeAt(0)).concat([0]));
   w.text(le ? "II" : "MM");
@@ -224,10 +235,14 @@ export const sampleEquipment: Field[] = [
 ];
 
 export interface OmJpegOptions {
-  header?: "OM SYSTEM" | "OLYMPUS";
+  header?: MakerNoteHeader;
   le?: boolean;
+  /** The maker note's byte order, if it differs from the TIFF header's. */
+  makerNoteLe?: boolean;
   subIfdAs?: "ifd" | "long" | "embedded";
   cameraSettings?: Field[];
+  /** IFD0's Model, "PEN" by default. */
+  model?: string;
   /** ExifIFD fields to add, or to use in place of the sample's ones with the same tag. */
   exifFields?: Field[];
   makerNote?: Uint8Array;
@@ -237,8 +252,7 @@ export interface OmJpegOptions {
 /** A complete synthetic OM System JPEG with IFD0, ExifIFD and an Olympus-style maker note. */
 export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer> {
   const { header = "OM SYSTEM", le = true, subIfdAs = "ifd" } = options;
-  const makerNote =
-    options.makerNote ??
+  const buildNote = (tiffOffset: number) =>
     buildMakerNote(
       header,
       [
@@ -246,8 +260,11 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
         { tag: 0x2010, type: "ifd", as: subIfdAs, value: sampleEquipment },
         { tag: 0x2020, type: "ifd", as: subIfdAs, value: options.cameraSettings ?? sampleCameraSettings },
       ],
-      le,
+      options.makerNoteLe ?? le,
+      undefined,
+      tiffOffset,
     );
+  const makerNote = options.makerNote ?? buildNote(0);
 
   const exifFields: Field[] = [
     { tag: 0x829a, type: "rational", value: [[1, 250]] },
@@ -264,7 +281,7 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
   const tiff = buildTiff(
     [
       { tag: 0x010f, type: "ascii", value: "OM Digital Solutions   " },
-      { tag: 0x0110, type: "ascii", value: "PEN" },
+      { tag: 0x0110, type: "ascii", value: options.model ?? "PEN" },
       { tag: 0x0131, type: "ascii", value: "Version 1.0" },
       {
         tag: 0x8769,
@@ -277,5 +294,18 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
     ],
     le,
   );
+  if (header === "OLYMP" && !options.makerNote) {
+    // Its offsets count from the TIFF header, so write it again now that its position is known.
+    const at = indexOfBytes(tiff, makerNote);
+    tiff.set(buildNote(at), at);
+  }
   return buildJpeg(tiff, { fillerBytes: options.fillerBytes });
+}
+
+function indexOfBytes(haystack: Uint8Array, needle: Uint8Array): number {
+  outer: for (let i = 0; i + needle.length <= haystack.length; i++) {
+    for (let j = 0; j < needle.length; j++) if (haystack[i + j] !== needle[j]) continue outer;
+    return i;
+  }
+  throw new Error("maker note not found in the TIFF block");
 }

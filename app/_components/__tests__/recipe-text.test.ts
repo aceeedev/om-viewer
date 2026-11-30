@@ -58,6 +58,7 @@ const LABELS = [
   "Contrast",
   "Sharpness",
   "Gradation",
+  "Modified Saturation",
   "Art Filter",
   "White Balance",
   "Exposure Compensation",
@@ -233,6 +234,36 @@ describe("recipeText", () => {
     expect(monotone(0, 0)).toBe(["OM SYSTEM PEN · Monochrome", "Contrast: +1", "Gradation: Normal"].join("\n"));
   });
 
+  it("writes a camera without picture modes as its picture settings, with the E-1's step names", () => {
+    const text = recipeText(
+      recipe(
+        {
+          kind: "pictureSettings",
+          mode: { id: -1, label: "Unknown" },
+          saturation: { value: 0, min: -2, max: 2, label: "CS2" },
+          modifiedSaturation: { id: 1, label: "CM1 (Red Enhance)" },
+          contrast: r(1, -2, 2),
+          sharpness: r(-3, -3, 3),
+        },
+        {
+          camera: { make: "OLYMPUS OPTICAL CO.,LTD", model: "E-1" },
+          whiteBalance: { mode: { id: 256, label: "One Touch WB 1" } },
+        },
+      ),
+    );
+    expect(text).toBe(
+      [
+        "OLYMPUS E-1 · Picture settings",
+        "Saturation: CS2",
+        "Modified Saturation: CM1 (Red Enhance)",
+        "Contrast: +1",
+        "Sharpness: -3",
+        "White Balance: One Touch WB 1",
+      ].join("\n"),
+    );
+    expectPlainRecipe(text);
+  });
+
   it("writes an Art filter without Highlight & Shadow, which doesn't apply to it", () => {
     const text = recipeText(
       recipe(
@@ -270,6 +301,16 @@ describe("recipeText", () => {
     expect(text).toBe(
       ["OM SYSTEM PEN · Unknown (99)", "Midtones: -1", "White Balance: A0 G4", "Exposure Compensation: +1.0"].join("\n"),
     );
+  });
+
+  it("names only the camera when it records no picture mode", () => {
+    const text = recipeText(
+      recipe(
+        { kind: "unknown", mode: { id: -1, label: "Unknown" } },
+        { camera: { make: "OLYMPUS OPTICAL CO.,LTD", model: "E-10" }, exposure: { exposureCompensation: -1 } },
+      ),
+    );
+    expect(text).toBe(["OLYMPUS E-10", "Exposure Compensation: -1.0"].join("\n"));
   });
 
   it("keeps zeros but leaves out settings stored with no range, as the Simple view does", () => {

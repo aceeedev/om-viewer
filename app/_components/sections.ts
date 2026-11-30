@@ -2,7 +2,18 @@
  * Turns a Recipe into titled sections of display rows. Shared by the Simple and Full views so
  * both always describe a setting the same way. Pure functions, no React.
  */
-import type { Choice, Gradation, PictureMode, Profile, Ranged, Recipe, ToneLevels, WhiteBalance } from "@/lib/recipe";
+import {
+  E1_SATURATIONS,
+  type Choice,
+  type Gradation,
+  type LabeledRange,
+  type PictureMode,
+  type Profile,
+  type Ranged,
+  type Recipe,
+  type ToneLevels,
+  type WhiteBalance,
+} from "@/lib/recipe";
 import * as fmt from "./format";
 
 export interface Row {
@@ -50,6 +61,22 @@ function ranged(label: string, r: Ranged | undefined): Row | undefined {
   };
 }
 
+/** A setting whose steps have names, e.g. the E-1's saturation "CS2" (CS0 to CS4). */
+function namedRange(label: string, r: LabeledRange, names: Record<string, string>): Row {
+  const name = (v: number) => names[`${v} ${r.min} ${r.max}`] ?? String(v);
+  return { label, value: r.label, range: `${name(r.min)} to ${name(r.max)}` };
+}
+
+/** Saturation, by its step names on the E-1 (CS0 to CS4), otherwise as a level. */
+export function saturationRow(r: Ranged | LabeledRange | undefined): Row | undefined {
+  return r && "label" in r ? namedRange("Saturation", r, E1_SATURATIONS) : ranged("Saturation", r);
+}
+
+/** A setting the camera could change: one stored with no range ("0 0 0", on older compacts) is left out. */
+function settable(r: Ranged | undefined): Ranged | undefined {
+  return r && r.max > r.min ? r : undefined;
+}
+
 function choice(label: string, c: Choice | undefined): Row | undefined {
   return c ? { label, value: c.label } : undefined;
 }
@@ -93,10 +120,20 @@ export function pictureModeName(mode: PictureMode): string {
 
 /**
  * The shot's mode as the page names it: "Art Mode" for every art-filter shot, whatever picture
- * mode the camera stored with it (the E-M10 Mark IV stores Natural), and otherwise the picture mode.
+ * mode the camera stored with it (the E-M10 Mark IV stores Natural), "Picture settings" for a
+ * camera without picture modes that records its own settings, "Not recorded" for one that records
+ * neither, and otherwise the picture mode.
  */
 export function profileName(profile: Profile): string {
-  return profile.kind === "art" ? "Art Mode" : pictureModeName(profile.mode);
+  if (profile.kind === "art") return "Art Mode";
+  if (profile.kind === "pictureSettings") return "Picture settings";
+  if (!pictureModeRecorded(profile)) return "Not recorded";
+  return pictureModeName(profile.mode);
+}
+
+/** False for a camera that doesn't record a picture mode (the E-10, E-20 and older compacts). */
+export function pictureModeRecorded(profile: Profile): boolean {
+  return profile.mode.id !== -1;
 }
 
 /** The controls the shot's picture mode lets you edit, grouped as on the camera. */
@@ -174,6 +211,19 @@ export function profileSections(profile: Profile): Section[] {
       return [
         { title: "Art filter", rows: rows(choice("Filter", profile.filter), choice("Effect", profile.effect)) },
       ];
+    case "pictureSettings":
+      return [
+        {
+          title: "Picture settings",
+          rows: rows(
+            saturationRow(profile.saturation),
+            choice("Modified saturation", profile.modifiedSaturation),
+            ranged("Contrast", profile.contrast),
+            ranged("Sharpness", profile.sharpness),
+            gradation(profile.gradation),
+          ),
+        },
+      ];
     case "unknown":
       return [];
   }
@@ -193,12 +243,14 @@ export function toneSection(tone: ToneLevels): Section {
 /** Every section for the Full view, except the raw maker-note table. */
 export function fullSections(recipe: Recipe): Section[] {
   const { profile, whiteBalance: wb, processing: pr, exposure: ex, camera, lens } = recipe;
-  const profileHasGradation = profile.kind === "standard" || profile.kind === "monotone";
+  const profileHasGradation = ["standard", "monotone", "pictureSettings"].includes(profile.kind);
+  // Without picture modes, the camera's own saturation, contrast and sharpness are the profile.
+  const noPictureModes = profile.kind === "pictureSettings";
 
   const sections: Section[] = [
     {
       title: "Picture mode",
-      rows: [{ label: "Mode", value: profileName(profile) }],
+      rows: noPictureModes ? [] : [{ label: "Mode", value: profileName(profile) }],
     },
     ...profileSections(profile),
     toneSection(recipe.tone),
@@ -207,7 +259,10 @@ export function fullSections(recipe: Recipe): Section[] {
       rows: rows(
         choice("Mode", wb.mode),
         wb.keepWarmColor === undefined ? undefined : { label: "Keep Warm Color", value: fmt.onOff(wb.keepWarmColor) },
-        { label: "Color temperature", value: wb.temperature ? `${wb.temperature} K` : "Auto" },
+        // Only with a recorded mode: the E-10, E-20 and older compacts record neither here.
+        wb.mode || wb.temperature
+          ? { label: "Color temperature", value: wb.temperature ? `${wb.temperature} K` : "Auto" }
+          : undefined,
         ranged("Fine-tune, amber (+) / blue (−)", wb.fineTune?.amber),
         ranged("Fine-tune, green (+) / magenta (−)", wb.fineTune?.green),
       ),
@@ -227,9 +282,9 @@ export function fullSections(recipe: Recipe): Section[] {
         pr.shadingCompensation === undefined
           ? undefined
           : { label: "Lens shading compensation", value: fmt.onOff(pr.shadingCompensation) },
-        ranged("Saturation (−5 to +5 copy)", pr.customSaturation),
-        ranged("Contrast (−5 to +5 copy)", pr.contrastSetting),
-        ranged("Sharpness (−5 to +5 copy)", pr.sharpnessSetting),
+        noPictureModes ? undefined : ranged("Saturation (−5 to +5 copy)", settable(pr.customSaturation)),
+        noPictureModes ? undefined : ranged("Contrast (−5 to +5 copy)", settable(pr.contrastSetting)),
+        noPictureModes ? undefined : ranged("Sharpness (−5 to +5 copy)", settable(pr.sharpnessSetting)),
       ),
     },
     {

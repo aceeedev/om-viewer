@@ -96,6 +96,20 @@ export interface ArtProfile {
   effect?: Choice;
 }
 
+/**
+ * A camera without picture modes (the E-1, E-300 and some compacts of the time): its own
+ * saturation, contrast and sharpness settings, and Gradation where it has one. Settings the camera
+ * can't change (stored with no range) are left out. `mode` is always the missing picture mode.
+ */
+export interface PictureSettingsProfile extends ProfileBase {
+  kind: "pictureSettings";
+  /** A LabeledRange on the E-1, whose steps are named CS0 to CS4. */
+  saturation?: Ranged | LabeledRange;
+  /** The E-1's color modes (CM1 to CM4), when one is set. */
+  modifiedSaturation?: Choice;
+  gradation?: Gradation;
+}
+
 export interface UnknownProfile {
   kind: "unknown";
   mode: PictureMode;
@@ -109,6 +123,7 @@ export type Profile =
   | StandardProfile
   | MonotoneProfile
   | ArtProfile
+  | PictureSettingsProfile
   | UnknownProfile;
 
 export interface WhiteBalance {

@@ -1,19 +1,22 @@
 /**
  * Panels for the picture modes without a wheel of their own: the standard modes (i-Enhance,
- * Vivid, Natural, Muted, Portrait, e-Portrait, Underwater), Monochrome, Art, and modes this app
- * doesn't recognize. Each is the tone curve (except Art), the white balance screen, then the mode's
- * settings as slider rows.
+ * Vivid, Natural, Muted, Portrait, e-Portrait, Underwater), Monochrome, Art, cameras without
+ * picture modes, and modes this app doesn't recognize. Each is the tone curve (except Art), the
+ * white balance screen, then the mode's settings as slider rows.
  */
 import {
+  E1_SATURATIONS,
   GRADATIONS,
   PICTURE_MODE_EFFECTS,
   type ArtProfile,
   type Gradation,
   type LabeledRange,
   type MonotoneProfile,
+  type PictureSettingsProfile,
   type Recipe,
   type StandardProfile,
 } from "@/lib/recipe";
+import { pictureModeRecorded } from "../sections";
 import { PanelRow, type UnverifiedNote } from "./panel-row";
 import { ExposureCompSlider, SettingSlider } from "./slider";
 import { MONOTONE_FILTERS, SwatchRow, TextRow, TONING } from "./swatch-row";
@@ -90,6 +93,31 @@ export function MonotonePanel({ profile, recipe }: { profile: MonotoneProfile; r
   );
 }
 
+/**
+ * Cameras without picture modes (the E-1, E-300 and some compacts): their own saturation, contrast
+ * and sharpness, with saturation by its step names on the E-1 (CS0 to CS4).
+ */
+export function PictureSettingsPanel({ profile, recipe }: { profile: PictureSettingsProfile; recipe: Recipe }) {
+  const { saturation, modifiedSaturation } = profile;
+  return (
+    <PanelRow notes={gradationNotes(profile.gradation)}>
+      <ToneCurvePanel tone={recipe.tone} />
+      <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
+        {saturation && "label" in saturation ? (
+          <NamedStepSlider label="Saturation" setting={saturation} names={E1_SATURATIONS} />
+        ) : (
+          <SettingSlider label="Saturation" setting={saturation} />
+        )}
+        {modifiedSaturation && <TextRow label="Modified Saturation" value={modifiedSaturation.label} />}
+        <SettingSlider label="Sharpness" setting={profile.sharpness} />
+        <SettingSlider label="Contrast" setting={profile.contrast} />
+        <NamedStepSlider label="Gradation" setting={gradationSetting(profile.gradation)} names={GRADATIONS} />
+        <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
+      </WhiteBalanceAndSliders>
+    </PanelRow>
+  );
+}
+
 /** Art filters: Highlight & Shadow doesn't apply, so there's no tone curve. */
 export function ArtPanel({ profile, recipe }: { profile: ArtProfile; recipe: Recipe }) {
   const { filter, effect } = profile;
@@ -105,14 +133,19 @@ export function ArtPanel({ profile, recipe }: { profile: ArtProfile; recipe: Rec
   );
 }
 
-/** A picture mode this app doesn't know: what applies to every mode, and where to look for more. */
+/**
+ * A picture mode this app doesn't know, or none recorded (the E-10, E-20 and older compacts): what
+ * applies to every mode, and where to look for more when there's more to see.
+ */
 export function UnknownModePanel({ recipe }: { recipe: Recipe }) {
   const { mode } = recipe.profile;
+  const more = recipe.raw.length > 0 ? " Switch to Full details to see every value the camera recorded." : "";
   return (
     <div className="flex flex-col gap-6">
       <p className="text-sm text-zinc-600">
-        This picture mode isn&apos;t recognized yet{mode.id >= 0 ? ` (ID ${mode.id})` : ""}. Switch to Full
-        details to see every value the camera recorded.
+        {pictureModeRecorded(recipe.profile)
+          ? `This picture mode isn't recognized yet (ID ${mode.id}).${more}`
+          : `This camera doesn't record a picture mode.${more}`}
       </p>
       <PanelRow>
         <WhiteBalanceAndSliders wb={recipe.whiteBalance}>

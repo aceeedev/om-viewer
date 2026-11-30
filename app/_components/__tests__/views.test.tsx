@@ -3,7 +3,12 @@ import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { parseJpeg, readPhotoMetadata } from "@/lib/exif";
-import { buildOmJpeg, sampleCameraSettings, type Field } from "@/lib/exif/__tests__/helpers/build-jpeg";
+import {
+  buildMakerNote,
+  buildOmJpeg,
+  sampleCameraSettings,
+  type Field,
+} from "@/lib/exif/__tests__/helpers/build-jpeg";
 import { buildRecipe, type Recipe } from "@/lib/recipe";
 import { SAMPLES_DIR, sampleFiles } from "@/lib/test-utils/samples";
 import { FullView } from "../full-view";
@@ -67,6 +72,31 @@ const mode = (id: number): Field => ({ tag: 0x0520, type: "u16", value: [id, 2] 
 
 /** Picture mode 17 with an art filter set (Grainy Film II). Without one, 17 is Color Profile 4. */
 const art: Field[] = [mode(17), { tag: 0x0529, type: "u16", value: [19, 0, 0, 0] }];
+
+/** An E-1 shot: no picture mode, its own settings, saturation CS2 and color mode CM1. */
+function e1Recipe(): Recipe {
+  const cameraSettings: Field[] = [
+    { tag: 0x0500, type: "u16", value: [0] },
+    { tag: 0x0503, type: "s16", value: [0, -2, 2] },
+    { tag: 0x0504, type: "u16", value: [1] },
+    { tag: 0x0505, type: "s16", value: [1, -2, 2] },
+    { tag: 0x0506, type: "s16", value: [-3, -3, 3] },
+  ];
+  const result = parseJpeg(buildOmJpeg({ header: "OLYMP", subIfdAs: "embedded", model: "E-1", cameraSettings }));
+  if (!result.ok) throw new Error(result.error.message);
+  return buildRecipe(result.metadata);
+}
+
+/**
+ * An E-10 shot: an "OLYMP" maker note with only main-IFD tags, as the E-10, E-20 and older compacts
+ * write it, so no picture mode, white balance or CameraSettings block.
+ */
+function e10Recipe(): Recipe {
+  const makerNote = buildMakerNote("OLYMP", [{ tag: 0x0201, type: "u16", value: [2] }], false);
+  const result = parseJpeg(buildOmJpeg({ header: "OLYMP", le: false, model: "E-10", makerNote }));
+  if (!result.ok) throw new Error(result.error.message);
+  return buildRecipe(result.metadata);
+}
 
 /** The settings for a picture mode ID, or "art" for an art-filter photo. */
 const modeSettings = (id: number | "art"): Field[] => (id === "art" ? art : [mode(id)]);
@@ -226,10 +256,11 @@ describe("SimpleView", () => {
     for (const color of ["#3a66ed", "#d227b0"]) expect(html).toMatch(new RegExp(`<polygon points="[^"]*" fill="${color}"`));
   });
 
-  it("leaves out the fine-tune box when the shot has no two-value fine-tune", () => {
+  it("puts white balance first in Settings when the shot has no two-value fine-tune to draw", () => {
     const recipe = syntheticRecipe([mode(12), { tag: 0x0500, type: "u16", value: [1] }, { tag: 0x0502, type: "s16", value: [3] }]);
     const html = renderToStaticMarkup(<SimpleView recipe={recipe} />);
-    expect(text(<SimpleView recipe={recipe} />)).toContain("White balance Auto (Keep Warm Color Off)");
+    expect(text(<SimpleView recipe={recipe} />)).toContain("Settings White Balance Auto (Keep Warm Color Off) Shading Effect");
+    expect(headings(<SimpleView recipe={recipe} />)).not.toContain("3 White balance");
     expect(html).not.toContain("fine-tune");
     expect(html).not.toMatch(/>G</);
   });
@@ -238,6 +269,18 @@ describe("SimpleView", () => {
     const t = text(<SimpleView recipe={syntheticRecipe([mode(99)])} />);
     expect(t).toContain("Unknown (99)");
     expect(t).toContain("isn't recognized");
+  });
+
+  it("says a camera without picture modes doesn't record one, with nothing more in Full details", () => {
+    const recipe = e10Recipe();
+    expect(recipe.raw).toEqual([]);
+    const t = text(<SimpleView recipe={recipe} />);
+    expect(t).toMatch(/^ Picture mode Not recorded This camera doesn't record a picture mode\. Settings Exposure Comp/);
+    expect(t).not.toContain("isn't recognized");
+    expect(t).not.toContain("Full details"); // its raw table would be empty
+    const full = text(<FullView recipe={recipe} />);
+    expect(full).toContain("Picture mode Mode Not recorded");
+    expect(full).not.toContain("White balance"); // not even "Color temperature Auto"
   });
 
   it("shows Color Creator as a hue ring, pointing at the hue out to its saturation", () => {
@@ -319,6 +362,28 @@ describe("SimpleView", () => {
     const none = text(<SimpleView recipe={syntheticRecipe([mode(256)])} />);
     expect(none).not.toContain("Color Filter");
     expect(none).not.toContain("Toning");
+  });
+
+  it("shows a camera without picture modes as its picture settings, with the E-1's step names", () => {
+    const recipe = e1Recipe();
+    const t = text(<SimpleView recipe={recipe} />);
+    // A heading of its own, with no "Picture mode" over it, as the camera has none.
+    expect(t).toMatch(/^ Picture settings This camera has no picture modes\. Settings/);
+    expect(t).not.toContain("Picture mode");
+    // No fine-tune to draw, so white balance is a row in Settings rather than a screen of its own.
+    expect(headings(<SimpleView recipe={recipe} />)).toEqual(["2 Picture settings", "3 Settings"]);
+    // Its settings in the standard modes' order, and plain Auto: these cameras predate Keep Warm Color.
+    expect(t).toMatch(
+      /Settings White Balance Auto Saturation CS2 \(CS0, CS1, CS2, CS3, CS4\) Modified Saturation CM1 \(Red Enhance\) Sharpness −3 \(−3 to \+3\) Contrast \+1 \(−2 to \+2\) Exposure Comp/,
+    );
+    expect(t).not.toContain("Keep Warm Color");
+
+    const full = text(<FullView recipe={recipe} />);
+    expect(full).toMatch(
+      /^ Picture settings Saturation CS2 \(CS0 to CS4\) Modified saturation CM1 \(Red Enhance\) Contrast \+1 \(−2 to \+2\) Sharpness −3 \(−3 to \+3\) White balance/,
+    );
+    // The same settings aren't repeated as Processing's "−5 to +5 copy" rows, which they aren't.
+    expect(full).not.toContain("copy");
   });
 
   it("shows an art filter and its effect", () => {

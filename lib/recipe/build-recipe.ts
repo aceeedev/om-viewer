@@ -7,9 +7,11 @@ import {
   CameraSettingsTag as Tag,
   COLOR_PROFILE_HUES,
   COLOR_SPACES,
+  E1_SATURATIONS,
   FILM_GRAIN,
   GRADATION_SELECTION,
   GRADATIONS,
+  MODIFIED_SATURATIONS,
   MONOCHROME_COLORS,
   MONOCHROME_FILTERS,
   NOISE_FILTERS,
@@ -25,6 +27,7 @@ import type {
   Gradation,
   LabeledRange,
   PictureMode,
+  PictureSettingsProfile,
   Processing,
   Profile,
   Ranged,
@@ -53,11 +56,13 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
   const equipment: Ifd = metadata.makerNote.equipment ?? new Map();
   const { exif } = metadata;
   const gradation = readGradation(cs);
+  // The cameras that write "OLYMP" maker notes (the E-500 and older) predate Keep Warm Color.
+  const hasKeepWarmColor = metadata.makerNote.header !== "OLYMP";
 
   return {
-    profile: readProfile(cs, gradation),
+    profile: readProfile(cs, gradation, exif.model),
     tone: readTone(ints(cs, Tag.ToneLevel)),
-    whiteBalance: readWhiteBalance(cs),
+    whiteBalance: readWhiteBalance(cs, hasKeepWarmColor),
     processing: readProcessing(cs, gradation),
     exposure: {
       exposureTime: exif.exposureTime,
@@ -106,18 +111,26 @@ function pictureModeSlot(id: number): number | undefined {
  * filter set, `readProfile` reads any picture mode as Art.
  */
 function isColorProfile4(cs: Ifd, id: number): boolean {
-  return id === 17 && !ints(cs, Tag.ArtFilter)?.[0];
+  return id === 17 && !artFilterId(cs);
 }
 
-function readProfile(cs: Ifd, gradation: Gradation | undefined): Profile {
+/**
+ * The art filter's ID, or 0 for none. The TG-4 stores some filters in Magic Filter instead of Art
+ * Filter, with picture mode 0 (Fragmented in a sample shot). Both use the same filter IDs.
+ */
+function artFilterId(cs: Ifd): number {
+  return ints(cs, Tag.ArtFilter)?.[0] || ints(cs, Tag.MagicFilter)?.[0] || 0;
+}
+
+function readProfile(cs: Ifd, gradation: Gradation | undefined, model: string | undefined): Profile {
   const mode = readPictureMode(cs);
   const contrast = rangedAt(ints(cs, Tag.PictureModeContrast));
   const sharpness = rangedAt(ints(cs, Tag.PictureModeSharpness));
   const id = mode.id;
 
   // An art filter decides the look whatever picture mode is stored with it: the E-M10 Mark IV
-  // stores Natural, older bodies may store 17 ("Art Mode").
-  const artFilter = ints(cs, Tag.ArtFilter)?.[0];
+  // stores Natural, older bodies may store 17 ("Art Mode") and the TG-4 0 with a Magic Filter.
+  const artFilter = artFilterId(cs);
   if (artFilter) {
     return {
       kind: "art",
@@ -125,6 +138,11 @@ function readProfile(cs: Ifd, gradation: Gradation | undefined): Profile {
       filter: choice(artFilter, ART_FILTERS),
       effect: choice(ints(cs, Tag.ArtFilterEffect)?.[4], ART_FILTER_EFFECTS),
     };
+  }
+
+  if (id === -1) {
+    const settings = readPictureSettings(cs, gradation, model);
+    if (settings) return settings;
   }
 
   if ((id >= 9 && id <= 11) || isColorProfile4(cs, id)) {
@@ -197,6 +215,37 @@ function readProfile(cs: Ifd, gradation: Gradation | undefined): Profile {
 }
 
 /**
+ * The settings of a camera without picture modes (the E-1, E-300 and some compacts), which record
+ * their own saturation, contrast and sharpness instead. Undefined when none of them has a range,
+ * as on compacts that couldn't change them.
+ */
+function readPictureSettings(
+  cs: Ifd,
+  gradation: Gradation | undefined,
+  model: string | undefined,
+): PictureSettingsProfile | undefined {
+  const settable = <T extends Ranged>(r: T | undefined) => (r && r.max > r.min ? r : undefined);
+  const saturationValues = ints(cs, Tag.CustomSaturation);
+  const saturation = settable(
+    model === "E-1" ? labeledRange(saturationValues, E1_SATURATIONS) : rangedAt(saturationValues),
+  );
+  const contrast = settable(rangedAt(ints(cs, Tag.ContrastSetting)));
+  const sharpness = settable(rangedAt(ints(cs, Tag.SharpnessSetting)));
+  if (!saturation && !contrast && !sharpness) return undefined;
+
+  const modified = int(cs, Tag.ModifiedSaturation);
+  return {
+    kind: "pictureSettings",
+    mode: readPictureMode(cs),
+    saturation,
+    modifiedSaturation: modified ? choice(modified, MODIFIED_SATURATIONS) : undefined,
+    contrast,
+    sharpness,
+    gradation: settable(gradation),
+  };
+}
+
+/**
  * Shading Effect, for Color and Monochrome Profiles alike. ExifTool names the tag after
  * Monochrome Profiles, but Color Profile shots keep their shading there too (checked on two
  * OM-3 Color Profile photos with shading −1, issue #9).
@@ -228,12 +277,13 @@ function readGradation(cs: Ifd): Gradation | undefined {
     : base;
 }
 
-function readWhiteBalance(cs: Ifd): WhiteBalance {
+function readWhiteBalance(cs: Ifd, hasKeepWarmColor: boolean): WhiteBalance {
   const mode = int(cs, Tag.WhiteBalance2);
   const temperature = int(cs, Tag.WhiteBalanceTemperature);
+  const keepWarmColor = mode === WB_AUTO ? true : mode === WB_AUTO_KEEP_WARM_OFF ? false : undefined;
   return {
     mode: choice(mode, WHITE_BALANCE_MODES),
-    keepWarmColor: mode === WB_AUTO ? true : mode === WB_AUTO_KEEP_WARM_OFF ? false : undefined,
+    keepWarmColor: hasKeepWarmColor ? keepWarmColor : undefined,
     temperature: temperature ? temperature : undefined,
     fineTune: readFineTune(ints(cs, Tag.WhiteBalanceFineTune)),
   };
