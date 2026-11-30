@@ -40,17 +40,27 @@ export interface ExiftoolTag {
 
 /**
  * Tags of one maker-note sub-IFD, sliced out of exiftool's file-ordered `-D -G1` JSON:
- * from `versionKey` (e.g. "Olympus:CameraSettingsVersion") up to the next "*Version" tag.
+ * from `versionKey` (e.g. "Olympus:CameraSettingsVersion") up to the next "*Version" tag, or
+ * until an IFD-level tag ID (0x0100 and up) drops below the one before it.
+ *
+ * The ID check is needed because JSON keeps one key per tag name, so a sub-IFD's version tag can
+ * be missing where it starts. OM Workspace exports have two sub-IFDs whose version tags are both
+ * RawDevVersion, so CameraSettings would otherwise run on into RawDevEditStatus (0x010b). IDs
+ * below 0x0100 are fields inside binary tags and start over at 0 within a sub-IFD.
  */
 export function exiftoolSection(record: ExiftoolRecord, versionKey: string): (ExiftoolTag & { key: string })[] {
   const out: (ExiftoolTag & { key: string })[] = [];
   let inside = false;
+  let lastIfdTag = -1;
   for (const [key, value] of Object.entries(record)) {
     if (typeof value !== "object" || value === null || !("id" in value)) continue;
     const tag = value as ExiftoolTag;
     if (key === versionKey) inside = true;
     else if (inside && tag.id === 0 && key.endsWith("Version")) break;
-    if (inside) out.push({ ...tag, key });
+    else if (inside && tag.id >= 0x0100 && tag.id < lastIfdTag) break;
+    if (!inside) continue;
+    out.push({ ...tag, key });
+    if (tag.id >= 0x0100) lastIfdTag = tag.id;
   }
   return out;
 }
