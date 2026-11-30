@@ -16,9 +16,6 @@ import { MONOTONE_FILTERS, TONING, type Swatch } from "./simple/swatch-row";
 
 type Line = [label: string, value: string] | undefined;
 
-/** How EXIF writes the make of OM System cameras, whose brand is printed on them as "OM SYSTEM". */
-const OM_MAKE = "OM Digital Solutions";
-
 const KEEP_WARM_COLOR_OFF = "Keep Warm Color Off";
 
 /** The page's value in plain ASCII: "±0" as "0", "±0.0" as "0.0", and "−2" with a hyphen. */
@@ -46,10 +43,10 @@ function swatch(label: string, choice: Choice, swatches: readonly Swatch[]): Lin
   return [label, swatches.find((s) => s.id === choice.id)?.name ?? choice.label];
 }
 
-/** "OM SYSTEM PEN · Color Profile 2". Only an OM System camera gets its brand. */
+/** "OM SYSTEM PEN · Color Profile 2", "OLYMPUS OM-D E-M10 Mark IV · Art Mode". */
 function title(recipe: Recipe): string {
   const { make, model } = recipe.camera;
-  const camera = [make?.startsWith(OM_MAKE) ? "OM SYSTEM" : undefined, model].filter(Boolean).join(" ");
+  const camera = [fmt.cameraBrand(make), model && fmt.cameraModel(model)].filter(Boolean).join(" ");
   return [camera, profileName(recipe.profile)].filter(Boolean).join(" · ");
 }
 

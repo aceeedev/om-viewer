@@ -278,11 +278,13 @@ describe("recipeText", () => {
     expect(text).not.toContain("Sharpness");
   });
 
-  it("names the brand only for OM System cameras", () => {
+  it("names the camera by the brand printed on it and the model as it's sold", () => {
     const mode = { kind: "unknown", mode: { id: 99, label: "Unknown (99)" } } as const;
-    expect(recipeText(recipe(mode, { camera: { make: "OLYMPUS CORPORATION", model: "E-M1MarkIII" } }))).toBe(
-      "E-M1MarkIII · Unknown (99)",
-    );
+    const title = (make: string | undefined, model: string) => recipeText(recipe(mode, { camera: { make, model } }));
+    expect(title("OLYMPUS CORPORATION", "E-M10MarkIV")).toBe("OLYMPUS OM-D E-M10 Mark IV · Unknown (99)");
+    expect(title("OM Digital Solutions", "OM-1MarkII")).toBe("OM SYSTEM OM-1 Mark II · Unknown (99)");
+    expect(title("OM Digital Solutions", "OM-3ASTRO")).toBe("OM SYSTEM OM-3 ASTRO · Unknown (99)");
+    expect(title(undefined, "OM-3")).toBe("OM-3 · Unknown (99)");
     expect(recipeText(recipe(mode, { camera: {} }))).toBe("Unknown (99)");
   });
 

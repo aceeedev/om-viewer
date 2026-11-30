@@ -84,6 +84,27 @@ export function onOff(value: boolean): string {
   return value ? "On" : "Off";
 }
 
+/**
+ * A camera model as it's sold, from its EXIF model: "OM-1MarkII" → "OM-1 Mark II", "OM-3ASTRO" →
+ * "OM-3 ASTRO", and "E-M10MarkIV" → "OM-D E-M10 Mark IV". Others ("PEN", "TG-7") stay as they are.
+ */
+export function cameraModel(model: string): string {
+  return model
+    .replace(/^E-M(?=\d)/, "OM-D E-M")
+    .replace(/(\S)Mark([IVX]+)$/, "$1 Mark $2")
+    .replace(/(\d)ASTRO$/, "$1 ASTRO");
+}
+
+/**
+ * The brand printed on the camera, from its EXIF make: "OM SYSTEM" for OM Digital Solutions and
+ * "OLYMPUS" for Olympus. Undefined for any other make.
+ */
+export function cameraBrand(make: string | undefined): string | undefined {
+  if (make?.startsWith("OM Digital Solutions")) return "OM SYSTEM";
+  if (make?.toUpperCase().startsWith("OLYMPUS")) return "OLYMPUS";
+  return undefined;
+}
+
 function round(n: number, digits: number): number {
   const f = 10 ** digits;
   return Math.round(n * f) / f;
