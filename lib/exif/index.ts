@@ -117,6 +117,11 @@ function parse(bytes: Uint8Array): ReadResult | "truncated" {
 
 function readBasics(ifd0: Ifd, exifIfd: Ifd): ExifBasics {
   const text = (ifd: Ifd, tag: number) => entryText(ifd.get(tag))?.trim() || undefined;
+  /** EXIF writes an unknown date or offset as spaces around its colons ("   :  " on the E-M10 Mark IV). */
+  const dateText = (ifd: Ifd, tag: number) => {
+    const value = text(ifd, tag);
+    return value?.replace(/[\s:]/g, "") ? value : undefined;
+  };
   const num = (ifd: Ifd, tag: number) => entryNumber(ifd.get(tag));
   return {
     make: text(ifd0, ExifTag.Make),
@@ -128,8 +133,8 @@ function readBasics(ifd0: Ifd, exifIfd: Ifd): ExifBasics {
     iso: num(exifIfd, ExifTag.ISO),
     focalLength: num(exifIfd, ExifTag.FocalLength),
     exposureCompensation: num(exifIfd, ExifTag.ExposureCompensation),
-    dateTimeOriginal: text(exifIfd, ExifTag.DateTimeOriginal),
-    offsetTimeOriginal: text(exifIfd, ExifTag.OffsetTimeOriginal),
+    dateTimeOriginal: dateText(exifIfd, ExifTag.DateTimeOriginal),
+    offsetTimeOriginal: dateText(exifIfd, ExifTag.OffsetTimeOriginal),
   };
 }
 

@@ -67,6 +67,21 @@ describe("synthetic OM System / Olympus JPEGs", () => {
     });
   });
 
+  it("leaves out a date and offset written as unknown", () => {
+    // EXIF writes an unknown one as spaces around the colons; the E-M10 Mark IV does for its offset.
+    const exif = parseOk(
+      buildOmJpeg({
+        exifFields: [
+          { tag: 0x9003, type: "ascii", value: "    :  :     :  :  " },
+          { tag: 0x9011, type: "ascii", value: "   :  " },
+        ],
+      }),
+    ).exif;
+    expect(exif.dateTimeOriginal).toBeUndefined();
+    expect(exif.offsetTimeOriginal).toBeUndefined();
+    expect(exif.model).toBe("PEN");
+  });
+
   it("reads a Blob the same way as an in-memory buffer", async () => {
     const bytes = buildOmJpeg();
     const fromBlob = await readPhotoMetadata(new Blob([bytes]));

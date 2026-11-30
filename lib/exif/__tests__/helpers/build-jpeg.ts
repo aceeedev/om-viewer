@@ -228,6 +228,8 @@ export interface OmJpegOptions {
   le?: boolean;
   subIfdAs?: "ifd" | "long" | "embedded";
   cameraSettings?: Field[];
+  /** ExifIFD fields to add, or to use in place of the sample's ones with the same tag. */
+  exifFields?: Field[];
   makerNote?: Uint8Array;
   fillerBytes?: number;
 }
@@ -247,6 +249,18 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
       le,
     );
 
+  const exifFields: Field[] = [
+    { tag: 0x829a, type: "rational", value: [[1, 250]] },
+    { tag: 0x829d, type: "rational", value: [[40, 10]] },
+    { tag: 0x8827, type: "u16", value: [200] },
+    { tag: 0x9003, type: "ascii", value: "2026:10:23 13:57:06" },
+    { tag: 0x9011, type: "ascii", value: "-08:00" },
+    { tag: 0x9204, type: "srational", value: [[-7, 10]] },
+    { tag: 0x920a, type: "rational", value: [[20, 1]] },
+    { tag: 0x927c, type: "undefined", value: makerNote },
+    { tag: 0xa434, type: "ascii", value: "OM 14-42mm F3.5-5.6 III" },
+  ];
+  const replaced = new Set(options.exifFields?.map((f) => f.tag));
   const tiff = buildTiff(
     [
       { tag: 0x010f, type: "ascii", value: "OM Digital Solutions   " },
@@ -256,17 +270,9 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
         tag: 0x8769,
         type: "ifd",
         as: "long",
-        value: [
-          { tag: 0x829a, type: "rational", value: [[1, 250]] },
-          { tag: 0x829d, type: "rational", value: [[40, 10]] },
-          { tag: 0x8827, type: "u16", value: [200] },
-          { tag: 0x9003, type: "ascii", value: "2026:10:23 13:57:06" },
-          { tag: 0x9011, type: "ascii", value: "-08:00" },
-          { tag: 0x9204, type: "srational", value: [[-7, 10]] },
-          { tag: 0x920a, type: "rational", value: [[20, 1]] },
-          { tag: 0x927c, type: "undefined", value: makerNote },
-          { tag: 0xa434, type: "ascii", value: "OM 14-42mm F3.5-5.6 III" },
-        ],
+        value: [...exifFields.filter((f) => !replaced.has(f.tag)), ...(options.exifFields ?? [])].sort(
+          (a, b) => a.tag - b.tag,
+        ),
       },
     ],
     le,
