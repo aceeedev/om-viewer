@@ -70,7 +70,9 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     });
 
     it("picture mode and profile kind", () => {
-      const label = printed("PictureMode").split("; ")[0];
+      let label = printed("PictureMode").split("; ")[0];
+      // ExifTool calls picture mode 17 "Art Mode", but with the art filter Off it's COLOR4 (#45).
+      if (label === "Art Mode" && printed("ArtFilter").startsWith("Off")) label = "Color Profile 4";
       expect(recipe.profile.mode.label).toBe(label);
       expect(recipe.profile.kind).toBe(expectedKind(label));
       const slot = /(\d)$/.exec(label)?.[1];

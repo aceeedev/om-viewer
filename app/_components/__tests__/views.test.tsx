@@ -65,6 +65,12 @@ function syntheticRecipe(overrides: Field[]): Recipe {
 
 const mode = (id: number): Field => ({ tag: 0x0520, type: "u16", value: [id, 2] });
 
+/** Picture mode 17 with an art filter set (Grainy Film II). Without one, 17 is Color Profile 4. */
+const art: Field[] = [mode(17), { tag: 0x0529, type: "u16", value: [19, 0, 0, 0] }];
+
+/** The settings for a picture mode ID, or "art" for an art-filter photo. */
+const modeSettings = (id: number | "art"): Field[] => (id === "art" ? art : [mode(id)]);
+
 describe("SimpleView", () => {
   it("shows a Color Profile as a hue wheel beside its sliders", () => {
     const recipe = syntheticRecipe([mode(9)]);
@@ -106,8 +112,8 @@ describe("SimpleView", () => {
 
   it("ends with the Copy as text button, which Full details doesn't have", () => {
     const recipe = syntheticRecipe([mode(9)]);
-    for (const id of [9, 12, 7, 5, 256, 17, 99]) {
-      const simple = renderToStaticMarkup(<SimpleView recipe={syntheticRecipe([mode(id)])} />);
+    for (const id of [9, 12, 7, 5, 256, "art", 99] as const) {
+      const simple = renderToStaticMarkup(<SimpleView recipe={syntheticRecipe(modeSettings(id))} />);
       expect(simple, `mode ${id}`).toMatch(/>Copy as text<\/button><p role="status" class="sr-only"><\/p><\/div><\/div>$/);
     }
     expect(text(<FullView recipe={recipe} />)).not.toContain("Copy as text");
@@ -191,13 +197,13 @@ describe("SimpleView", () => {
     expect(mono).toContain("Highlight &amp; Shadow");
     expect(mono.match(/<path d="M36 260Q/g)).toHaveLength(2);
     expect(mono).not.toContain("<table");
-    const art = renderToStaticMarkup(<SimpleView recipe={syntheticRecipe([mode(17)])} />);
-    expect(art).not.toContain("Highlight &amp; Shadow");
+    const artFilter = renderToStaticMarkup(<SimpleView recipe={syntheticRecipe(art)} />);
+    expect(artFilter).not.toContain("Highlight &amp; Shadow");
   });
 
   it("shows white balance in every mode, Art included", () => {
-    for (const id of [5, 12, 13, 17, 99]) {
-      expect(text(<SimpleView recipe={syntheticRecipe([mode(id)])} />), `mode ${id}`).toContain(
+    for (const id of [5, 12, 13, "art", 99] as const) {
+      expect(text(<SimpleView recipe={syntheticRecipe(modeSettings(id))} />), `mode ${id}`).toContain(
         "White balance Auto (Keep Warm Color On) A2.G2",
       );
     }
@@ -331,8 +337,8 @@ describe("SimpleView", () => {
   });
 
   it("puts screens two to a row on phones (one below 360px), each scaled to its own column, with larger text on narrow ones", () => {
-    for (const id of [9, 7, 12, 17, 99]) {
-      const html = renderToStaticMarkup(<SimpleView recipe={syntheticRecipe([mode(id)])} />);
+    for (const id of [9, 7, 12, "art", 99] as const) {
+      const html = renderToStaticMarkup(<SimpleView recipe={syntheticRecipe(modeSettings(id))} />);
       expect(html, `mode ${id}`).toContain(
         'class="grid grid-cols-1 items-start gap-6 min-[22.5rem]:grid-cols-2 min-[22.5rem]:gap-3 ' +
           'sm:flex sm:flex-wrap sm:gap-6 min-[22.5rem]:max-[30rem]:[--screen-text-boost:1.25]"',
@@ -345,8 +351,8 @@ describe("SimpleView", () => {
   });
 
   it("draws every picture mode as panels, with no plain tables left", () => {
-    for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 256, 512, 99]) {
-      const html = renderToStaticMarkup(<SimpleView recipe={syntheticRecipe([mode(id)])} />);
+    for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, "art", 18, 256, 512, 99] as const) {
+      const html = renderToStaticMarkup(<SimpleView recipe={syntheticRecipe(modeSettings(id))} />);
       expect(html, `mode ${id}`).not.toContain("<table");
       expect(html, `mode ${id}`).toContain("White balance");
       expect(html, `mode ${id}`).toContain("Exposure Comp");
@@ -361,8 +367,18 @@ describe("SimpleView", () => {
       "3 White balance",
       "3 Settings",
     ]);
+    // Picture mode 17 with no art filter is COLOR4, on the same screens as the other Color Profiles.
+    expect(headings(<SimpleView recipe={syntheticRecipe([mode(17)])} />)).toEqual([
+      "2 Color Profile 4",
+      "3 Color Profile Control",
+      "3 Highlight & Shadow",
+      "3 White balance",
+      "3 Settings",
+    ]);
     const creator = syntheticRecipe([mode(7), { tag: 0x0532, type: "s16", value: [12, 0, 29, 2, -4, 3] }]);
-    const modes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 256, 512, 99].map((id) => syntheticRecipe([mode(id)]));
+    const modes = ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, "art", 18, 256, 512, 99] as const).map((id) =>
+      syntheticRecipe(modeSettings(id)),
+    );
     for (const recipe of [...modes, creator]) {
       const view = <SimpleView recipe={recipe} />;
       const name = recipe.profile.mode.label;
@@ -424,7 +440,9 @@ describe("text on the camera screens", () => {
 
   it("keeps every color of text on a screen at 4.5:1 or more against it (WCAG AA)", () => {
     const recipes = [
-      ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 256, 512, 99].map((id) => syntheticRecipe([mode(id)])),
+      ...([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, "art", 18, 256, 512, 99] as const).map((id) =>
+        syntheticRecipe(modeSettings(id)),
+      ),
       // Color Creator's ring, the filter wheel with a filter in use, an unverified gradation, and a
       // fine-tune toward blue and magenta.
       syntheticRecipe([mode(7), { tag: 0x0532, type: "s16", value: [12, 0, 29, 2, -4, 3] }]),
@@ -455,8 +473,8 @@ describe("FullView", () => {
   });
 
   it("gives every picture mode at least one section", () => {
-    for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 256, 512]) {
-      const recipe = syntheticRecipe([mode(id)]);
+    for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, "art", 18, 256, 512] as const) {
+      const recipe = syntheticRecipe(modeSettings(id));
       expect(profileSections(recipe.profile).length, `mode ${id}`).toBeGreaterThan(0);
     }
   });

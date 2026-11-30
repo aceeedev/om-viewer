@@ -86,6 +86,7 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
 function readPictureMode(cs: Ifd): PictureMode {
   const id = ints(cs, Tag.PictureMode)?.[0];
   if (id === undefined) return { id: -1, label: "Unknown" };
+  if (isColorProfile4(cs, id)) return { id, label: "Color Profile 4", slot: 4 };
   const mode: PictureMode = { id, label: PICTURE_MODES[id] ?? `Unknown (${id})` };
   const slot = pictureModeSlot(id);
   if (slot !== undefined) mode.slot = slot;
@@ -99,13 +100,22 @@ function pictureModeSlot(id: number): number | undefined {
   return undefined;
 }
 
+/**
+ * COLOR4 is stored as picture mode 17, which ExifTool calls "Art Mode", with the art filter Off
+ * (checked on PEN photos shot in COLOR4, with and without hues changed, issue #45). With an art
+ * filter set, 17 is still read as Art.
+ */
+function isColorProfile4(cs: Ifd, id: number): boolean {
+  return id === 17 && !ints(cs, Tag.ArtFilter)?.[0];
+}
+
 function readProfile(cs: Ifd, gradation: Gradation | undefined): Profile {
   const mode = readPictureMode(cs);
   const contrast = rangedAt(ints(cs, Tag.PictureModeContrast));
   const sharpness = rangedAt(ints(cs, Tag.PictureModeSharpness));
   const id = mode.id;
 
-  if (id >= 9 && id <= 11) {
+  if ((id >= 9 && id <= 11) || isColorProfile4(cs, id)) {
     const cp = ints(cs, Tag.ColorProfileSettings);
     return {
       kind: "colorProfile",
