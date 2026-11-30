@@ -162,6 +162,12 @@ describe("buildRecipe on synthetic maker notes", () => {
     });
   });
 
+  it("labels a noise reduction bit it doesn't know the way ExifTool does", () => {
+    // The TG-7 sets bit 4, which ExifTool doesn't name either.
+    const recipe = recipeFor(withSettings([{ tag: 0x050a, type: "u16", value: [0b10001] }]));
+    expect(recipe.processing.noiseReduction).toEqual(["Noise Reduction", "[4]"]);
+  });
+
   it("reads Keep Warm Color from the Auto white balance mode", () => {
     const wb = (id: number) => recipeFor(withSettings([{ tag: 0x0500, type: "u16", value: [id] }])).whiteBalance;
     expect(wb(0)).toMatchObject({ mode: { label: "Auto" }, keepWarmColor: true });

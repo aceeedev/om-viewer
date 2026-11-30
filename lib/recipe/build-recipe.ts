@@ -352,10 +352,11 @@ function labeledRange(values: number[] | undefined, labels: Record<string, strin
   return { ...ranged, label: labels[key] ?? `Unknown (${key})` };
 }
 
+/** The label of each bit that's set. An unknown bit is "[4]", as ExifTool prints it (bit 4 on the TG-7). */
 function bitLabels(value: number, labels: Record<number, string>): string[] {
   const out: string[] = [];
   for (let bit = 0; bit < 16; bit++) {
-    if (value & (1 << bit)) out.push(labels[bit] ?? `Bit ${bit}`);
+    if (value & (1 << bit)) out.push(labels[bit] ?? `[${bit}]`);
   }
   return out;
 }
