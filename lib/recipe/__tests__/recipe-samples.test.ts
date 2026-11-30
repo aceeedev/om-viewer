@@ -38,10 +38,10 @@ function parseToneLevel(text: string): ToneLevels {
 /** Tag 0x0502: ExifTool 13.60 and later call it WhiteBalanceFineTune; earlier versions, WhiteBalanceBracket. */
 const FINE_TUNE_NAMES = ["WhiteBalanceFineTune", "WhiteBalanceBracket"];
 
-/** `artFilter` is ExifTool's ArtFilter, if the photo has one. */
+/** `artFilter` is the filter's name from `shotArtFilter`, if one is set. */
 function expectedKind(label: string, artFilter: string | undefined): Profile["kind"] {
   // An art filter sets the look whatever picture mode is stored with it (Natural on the E-M10 Mark IV).
-  if (artFilter !== undefined && !artFilter.startsWith("Off")) return "art";
+  if (artFilter !== undefined) return "art";
   if (label.startsWith("Color Profile")) return "colorProfile";
   if (label.startsWith("Monochrome Profile")) return "monochromeProfile";
   if (label === "Color Creator") return "colorCreator";
@@ -57,6 +57,15 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     let recipe: Recipe;
     let section: ReturnType<typeof exiftoolSection>;
     const printed = (name: string): string => printedAny([name]);
+    /**
+     * The art filter's name from ExifTool's ArtFilter, or from MagicFilter where the TG-4 stores
+     * some filters, or undefined when neither is set.
+     */
+    const shotArtFilter = (): string | undefined =>
+      ["ArtFilter", "MagicFilter"]
+        .map((name) => section.find((t) => t.key === `Olympus:${name}`)?.val)
+        .map((val) => (val === undefined ? undefined : String(val).split("; ")[0]))
+        .find((name) => name !== undefined && name !== "Off");
     /** The value of whichever of these tag names this exiftool version uses. */
     const printedAny = (names: string[]): string => {
       const tag = section.find((t) => names.some((name) => t.key === `Olympus:${name}`));
@@ -74,10 +83,9 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     it("picture mode and profile kind", () => {
       let label = printed("PictureMode").split("; ")[0];
       // ExifTool calls picture mode 17 "Art Mode", but with the art filter Off it's COLOR4 (#45).
-      if (label === "Art Mode" && printed("ArtFilter").startsWith("Off")) label = "Color Profile 4";
+      if (label === "Art Mode" && shotArtFilter() === undefined) label = "Color Profile 4";
       expect(recipe.profile.mode.label).toBe(label);
-      const artFilter = section.find((t) => t.key === "Olympus:ArtFilter")?.val;
-      expect(recipe.profile.kind).toBe(expectedKind(label, artFilter === undefined ? undefined : String(artFilter)));
+      expect(recipe.profile.kind).toBe(expectedKind(label, shotArtFilter()));
       const slot = /(\d)$/.exec(label)?.[1];
       expect(recipe.profile.mode.slot).toBe(slot === undefined ? undefined : Number(slot));
     });
@@ -127,7 +135,7 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
           break;
         }
         case "art": {
-          expect(p.filter?.label).toBe(printed("ArtFilter").split("; ")[0]);
+          expect(p.filter?.label).toBe(shotArtFilter());
           expect(p.effect?.label).toBe(printed("ArtFilterEffect").split("; ")[4]);
           break;
         }

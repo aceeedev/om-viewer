@@ -106,7 +106,15 @@ function pictureModeSlot(id: number): number | undefined {
  * filter set, `readProfile` reads any picture mode as Art.
  */
 function isColorProfile4(cs: Ifd, id: number): boolean {
-  return id === 17 && !ints(cs, Tag.ArtFilter)?.[0];
+  return id === 17 && !artFilterId(cs);
+}
+
+/**
+ * The art filter's ID, or 0 for none. The TG-4 stores some filters in Magic Filter instead of Art
+ * Filter, with picture mode 0 (Fragmented in a sample shot). Both use the same filter IDs.
+ */
+function artFilterId(cs: Ifd): number {
+  return ints(cs, Tag.ArtFilter)?.[0] || ints(cs, Tag.MagicFilter)?.[0] || 0;
 }
 
 function readProfile(cs: Ifd, gradation: Gradation | undefined): Profile {
@@ -116,8 +124,8 @@ function readProfile(cs: Ifd, gradation: Gradation | undefined): Profile {
   const id = mode.id;
 
   // An art filter decides the look whatever picture mode is stored with it: the E-M10 Mark IV
-  // stores Natural, older bodies may store 17 ("Art Mode").
-  const artFilter = ints(cs, Tag.ArtFilter)?.[0];
+  // stores Natural, older bodies may store 17 ("Art Mode") and the TG-4 0 with a Magic Filter.
+  const artFilter = artFilterId(cs);
   if (artFilter) {
     return {
       kind: "art",

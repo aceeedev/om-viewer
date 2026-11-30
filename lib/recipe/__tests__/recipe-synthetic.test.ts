@@ -122,6 +122,22 @@ describe("buildRecipe on synthetic maker notes", () => {
     });
   });
 
+  it("reads a Magic Filter as Art when the art filter is Off", () => {
+    // The TG-4 stores some filters this way, with picture mode 0 (Fragmented here).
+    const recipe = recipeFor(
+      withSettings([
+        mode(0),
+        { tag: 0x0529, type: "u16", value: [0, 0, 0, 0] },
+        { tag: 0x052c, type: "u16", value: [29, 2304, 0, 0] },
+      ]),
+    );
+    expect(recipe.profile).toMatchObject({
+      kind: "art",
+      mode: { id: 0, label: "Unknown (0)" },
+      filter: { id: 29, label: "Fragmented" },
+    });
+  });
+
   it("gives i-Enhance its effect and other standard modes none", () => {
     const effect: Field = { tag: 0x052d, type: "s16", value: [1, -1, 1] };
     const iEnhance = recipeFor(withSettings([mode(5), effect]));
