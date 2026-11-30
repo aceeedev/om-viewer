@@ -4,6 +4,7 @@ import * as fmt from "../format";
 import { HUE_SWATCHES, whiteBalanceMode } from "../sections";
 import { DIMMED_TEXT, PanelColumn, SCREEN } from "./panel-column";
 import { SettingsScreen } from "./slider";
+import { TextRow } from "./swatch-row";
 import { BOX_CENTER, WB_SCREEN, cursorPosition } from "./white-balance-grid";
 
 /** Each edge of the box in its direction's color, from the hue palette. */
@@ -12,12 +13,13 @@ const BOX_FILL = "#16161a";
 
 /**
  * White balance as the camera shows it: the mode and the fine-tune ("A2.M2") across the top, the
- * mode's details below them, then the fine-tune box. Without a recorded fine-tune, just the mode.
+ * mode's details below them, then the fine-tune box. Nothing without a recorded fine-tune (see
+ * WhiteBalanceAndSliders).
  */
 function WhiteBalanceScreen({ wb }: { wb: WhiteBalance }) {
   const mode = whiteBalanceMode(wb);
   const ft = wb.fineTune;
-  if (!mode && !ft) return null;
+  if (!ft) return null;
 
   return (
     <PanelColumn>
@@ -25,7 +27,7 @@ function WhiteBalanceScreen({ wb }: { wb: WhiteBalance }) {
         <h3 className="sr-only">White balance</h3>
         {/* Two lines tall either way, so the screen stays square. The lines keep their height when
             the text is enlarged on a phone (see PanelRow). */}
-        <div className={`flex flex-col px-5 pt-3.5 leading-[calc(1.5/var(--screen-text-boost,1))] ${ft ? "h-15" : "pb-3.5"}`}>
+        <div className="flex h-15 flex-col px-5 pt-3.5 leading-[calc(1.5/var(--screen-text-boost,1))]">
           <p className="flex items-baseline justify-between gap-3 screen-text-15 font-semibold tabular-nums">
             {mode && (
               <span>
@@ -33,15 +35,13 @@ function WhiteBalanceScreen({ wb }: { wb: WhiteBalance }) {
                 {mode.details.length > 0 && <span className="sr-only"> ({mode.details.join(", ")})</span>}
               </span>
             )}
-            {ft && (
-              <span className="screen-text-17" title={`Fine-tune: ${fmt.fineTuneWords(ft.amber.value, ft.green.value)}`}>
-                <span aria-hidden="true">{fmt.fineTune(ft.amber.value, ft.green.value)}</span>
-                <span className="sr-only">
-                  fine-tune {fmt.fineTuneWords(ft.amber.value, ft.green.value)} (
-                  {fmt.rangeText(ft.amber.min, ft.amber.max)} each)
-                </span>
+            <span className="screen-text-17" title={`Fine-tune: ${fmt.fineTuneWords(ft.amber.value, ft.green.value)}`}>
+              <span aria-hidden="true">{fmt.fineTune(ft.amber.value, ft.green.value)}</span>
+              <span className="sr-only">
+                fine-tune {fmt.fineTuneWords(ft.amber.value, ft.green.value)} (
+                {fmt.rangeText(ft.amber.min, ft.amber.max)} each)
               </span>
-            )}
+            </span>
           </p>
           {mode && mode.details.length > 0 && (
             <p aria-hidden="true" className="screen-text-13 text-white/60">
@@ -49,7 +49,7 @@ function WhiteBalanceScreen({ wb }: { wb: WhiteBalance }) {
             </p>
           )}
         </div>
-        {ft && <FineTuneBox fineTune={ft} />}
+        <FineTuneBox fineTune={ft} />
       </div>
     </PanelColumn>
   );
@@ -139,13 +139,26 @@ function FineTuneBox({ fineTune }: { fineTune: WhiteBalanceFineTune }) {
 
 /**
  * The white balance screen, then the mode's other settings on a screen of their own next to it
- * (on the next row when that one's full). Without settings it's white balance on its own.
+ * (on the next row when that one's full). Without a recorded fine-tune (the E-1, E-300 and older
+ * compacts) there's no box to fill a screen, so the white balance mode is the settings screen's
+ * first row instead, details and all ("5300K (Fine Weather)").
  */
 export function WhiteBalanceAndSliders({ wb, children }: { wb: WhiteBalance; children?: ReactNode }) {
+  const mode = wb.fineTune ? undefined : whiteBalanceMode(wb);
   return (
     <>
       <WhiteBalanceScreen wb={wb} />
-      {children && <SettingsScreen>{children}</SettingsScreen>}
+      {(mode || children) && (
+        <SettingsScreen>
+          {mode && (
+            <TextRow
+              label="White Balance"
+              value={mode.details.length > 0 ? `${mode.name} (${mode.details.join(", ")})` : mode.name}
+            />
+          )}
+          {children}
+        </SettingsScreen>
+      )}
     </>
   );
 }

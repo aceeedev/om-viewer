@@ -256,10 +256,11 @@ describe("SimpleView", () => {
     for (const color of ["#3a66ed", "#d227b0"]) expect(html).toMatch(new RegExp(`<polygon points="[^"]*" fill="${color}"`));
   });
 
-  it("leaves out the fine-tune box when the shot has no two-value fine-tune", () => {
+  it("puts white balance first in Settings when the shot has no two-value fine-tune to draw", () => {
     const recipe = syntheticRecipe([mode(12), { tag: 0x0500, type: "u16", value: [1] }, { tag: 0x0502, type: "s16", value: [3] }]);
     const html = renderToStaticMarkup(<SimpleView recipe={recipe} />);
-    expect(text(<SimpleView recipe={recipe} />)).toContain("White balance Auto (Keep Warm Color Off)");
+    expect(text(<SimpleView recipe={recipe} />)).toContain("Settings White Balance Auto (Keep Warm Color Off) Shading Effect");
+    expect(headings(<SimpleView recipe={recipe} />)).not.toContain("3 White balance");
     expect(html).not.toContain("fine-tune");
     expect(html).not.toMatch(/>G</);
   });
@@ -367,12 +368,13 @@ describe("SimpleView", () => {
     const recipe = e1Recipe();
     const t = text(<SimpleView recipe={recipe} />);
     // A heading of its own, with no "Picture mode" over it, as the camera has none.
-    expect(t).toMatch(/^ Picture settings This camera has no picture modes\. White balance Auto Settings/);
+    expect(t).toMatch(/^ Picture settings This camera has no picture modes\. Settings/);
     expect(t).not.toContain("Picture mode");
-    expect(headings(<SimpleView recipe={recipe} />)).toEqual(["2 Picture settings", "3 White balance", "3 Settings"]);
+    // No fine-tune to draw, so white balance is a row in Settings rather than a screen of its own.
+    expect(headings(<SimpleView recipe={recipe} />)).toEqual(["2 Picture settings", "3 Settings"]);
     // Its settings in the standard modes' order, and plain Auto: these cameras predate Keep Warm Color.
     expect(t).toMatch(
-      /Settings Saturation CS2 \(CS0, CS1, CS2, CS3, CS4\) Modified Saturation CM1 \(Red Enhance\) Sharpness −3 \(−3 to \+3\) Contrast \+1 \(−2 to \+2\) Exposure Comp/,
+      /Settings White Balance Auto Saturation CS2 \(CS0, CS1, CS2, CS3, CS4\) Modified Saturation CM1 \(Red Enhance\) Sharpness −3 \(−3 to \+3\) Contrast \+1 \(−2 to \+2\) Exposure Comp/,
     );
     expect(t).not.toContain("Keep Warm Color");
 
