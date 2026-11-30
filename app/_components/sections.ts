@@ -72,6 +72,11 @@ export function saturationRow(r: Ranged | LabeledRange | undefined): Row | undef
   return r && "label" in r ? namedRange("Saturation", r, E1_SATURATIONS) : ranged("Saturation", r);
 }
 
+/** A setting the camera could change: one stored with no range ("0 0 0", on older compacts) is left out. */
+function settable(r: Ranged | undefined): Ranged | undefined {
+  return r && r.max > r.min ? r : undefined;
+}
+
 function choice(label: string, c: Choice | undefined): Row | undefined {
   return c ? { label, value: c.label } : undefined;
 }
@@ -116,12 +121,19 @@ export function pictureModeName(mode: PictureMode): string {
 /**
  * The shot's mode as the page names it: "Art Mode" for every art-filter shot, whatever picture
  * mode the camera stored with it (the E-M10 Mark IV stores Natural), "Picture settings" for a
- * camera without picture modes, and otherwise the picture mode.
+ * camera without picture modes that records its own settings, "Not recorded" for one that records
+ * neither, and otherwise the picture mode.
  */
 export function profileName(profile: Profile): string {
   if (profile.kind === "art") return "Art Mode";
   if (profile.kind === "pictureSettings") return "Picture settings";
+  if (!pictureModeRecorded(profile)) return "Not recorded";
   return pictureModeName(profile.mode);
+}
+
+/** False for a camera that doesn't record a picture mode (the E-10, E-20 and older compacts). */
+export function pictureModeRecorded(profile: Profile): boolean {
+  return profile.mode.id !== -1;
 }
 
 /** The controls the shot's picture mode lets you edit, grouped as on the camera. */
@@ -247,7 +259,10 @@ export function fullSections(recipe: Recipe): Section[] {
       rows: rows(
         choice("Mode", wb.mode),
         wb.keepWarmColor === undefined ? undefined : { label: "Keep Warm Color", value: fmt.onOff(wb.keepWarmColor) },
-        { label: "Color temperature", value: wb.temperature ? `${wb.temperature} K` : "Auto" },
+        // Only with a recorded mode: the E-10, E-20 and older compacts record neither here.
+        wb.mode || wb.temperature
+          ? { label: "Color temperature", value: wb.temperature ? `${wb.temperature} K` : "Auto" }
+          : undefined,
         ranged("Fine-tune, amber (+) / blue (−)", wb.fineTune?.amber),
         ranged("Fine-tune, green (+) / magenta (−)", wb.fineTune?.green),
       ),
@@ -267,9 +282,9 @@ export function fullSections(recipe: Recipe): Section[] {
         pr.shadingCompensation === undefined
           ? undefined
           : { label: "Lens shading compensation", value: fmt.onOff(pr.shadingCompensation) },
-        noPictureModes ? undefined : ranged("Saturation (−5 to +5 copy)", pr.customSaturation),
-        noPictureModes ? undefined : ranged("Contrast (−5 to +5 copy)", pr.contrastSetting),
-        noPictureModes ? undefined : ranged("Sharpness (−5 to +5 copy)", pr.sharpnessSetting),
+        noPictureModes ? undefined : ranged("Saturation (−5 to +5 copy)", settable(pr.customSaturation)),
+        noPictureModes ? undefined : ranged("Contrast (−5 to +5 copy)", settable(pr.contrastSetting)),
+        noPictureModes ? undefined : ranged("Sharpness (−5 to +5 copy)", settable(pr.sharpnessSetting)),
       ),
     },
     {

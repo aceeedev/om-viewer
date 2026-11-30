@@ -16,6 +16,7 @@ import {
   type Recipe,
   type StandardProfile,
 } from "@/lib/recipe";
+import { pictureModeRecorded } from "../sections";
 import { PanelRow, type UnverifiedNote } from "./panel-row";
 import { ExposureCompSlider, SettingSlider } from "./slider";
 import { MONOTONE_FILTERS, SwatchRow, TextRow, TONING } from "./swatch-row";
@@ -132,14 +133,19 @@ export function ArtPanel({ profile, recipe }: { profile: ArtProfile; recipe: Rec
   );
 }
 
-/** A picture mode this app doesn't know: what applies to every mode, and where to look for more. */
+/**
+ * A picture mode this app doesn't know, or none recorded (the E-10, E-20 and older compacts): what
+ * applies to every mode, and where to look for more when there's more to see.
+ */
 export function UnknownModePanel({ recipe }: { recipe: Recipe }) {
   const { mode } = recipe.profile;
+  const more = recipe.raw.length > 0 ? " Switch to Full details to see every value the camera recorded." : "";
   return (
     <div className="flex flex-col gap-6">
       <p className="text-sm text-zinc-600">
-        This picture mode isn&apos;t recognized yet{mode.id >= 0 ? ` (ID ${mode.id})` : ""}. Switch to Full
-        details to see every value the camera recorded.
+        {pictureModeRecorded(recipe.profile)
+          ? `This picture mode isn't recognized yet (ID ${mode.id}).${more}`
+          : `This camera doesn't record a picture mode.${more}`}
       </p>
       <PanelRow>
         <WhiteBalanceAndSliders wb={recipe.whiteBalance}>

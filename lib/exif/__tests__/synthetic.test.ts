@@ -98,6 +98,12 @@ describe("synthetic OM System / Olympus JPEGs", () => {
     expect(exif.model).toBe("PEN");
   });
 
+  it("leaves out a date written as zeros, by a camera whose clock was never set", () => {
+    // The C-5050 does.
+    const exif = parseOk(buildOmJpeg({ exifFields: [{ tag: 0x9003, type: "ascii", value: "0000:00:00 00:00:00" }] })).exif;
+    expect(exif.dateTimeOriginal).toBeUndefined();
+  });
+
   it("reads a Blob the same way as an in-memory buffer", async () => {
     const bytes = buildOmJpeg();
     const fromBlob = await readPhotoMetadata(new Blob([bytes]));

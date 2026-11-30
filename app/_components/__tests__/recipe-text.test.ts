@@ -303,6 +303,16 @@ describe("recipeText", () => {
     );
   });
 
+  it("names only the camera when it records no picture mode", () => {
+    const text = recipeText(
+      recipe(
+        { kind: "unknown", mode: { id: -1, label: "Unknown" } },
+        { camera: { make: "OLYMPUS OPTICAL CO.,LTD", model: "E-10" }, exposure: { exposureCompensation: -1 } },
+      ),
+    );
+    expect(text).toBe(["OLYMPUS E-10", "Exposure Compensation: -1.0"].join("\n"));
+  });
+
   it("keeps zeros but leaves out settings stored with no range, as the Simple view does", () => {
     const text = recipeText(recipe({ ...colorProfile, contrast: r(0, -2, 2), sharpness: r(0, 0, 0) }));
     expect(text).toContain("Contrast: 0");

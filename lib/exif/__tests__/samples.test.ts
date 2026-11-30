@@ -93,10 +93,10 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
     it("EXIF basics match", () => {
       const e = metadata.exif;
       // exiftool prints a blank text tag as "", and an unknown date or offset as spaces around
-      // colons ("   :  "); the parser leaves both out.
+      // colons ("   :  ") or as zeros ("0000:00:00 00:00:00"); the parser leaves them all out.
       const want = (key: string) => {
         const val = (record[key] as ExiftoolTag | undefined)?.val;
-        return typeof val === "string" && /^[\s:]*$/.test(val) ? undefined : val;
+        return typeof val === "string" && /^[\s:0]*$/.test(val) ? undefined : val;
       };
       expect(e.make).toBe(want("IFD0:Make"));
       expect(e.model).toBe(want("IFD0:Model"));

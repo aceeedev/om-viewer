@@ -116,10 +116,13 @@ function parse(bytes: Uint8Array): ReadResult | "truncated" {
 
 function readBasics(ifd0: Ifd, exifIfd: Ifd): ExifBasics {
   const text = (ifd: Ifd, tag: number) => entryText(ifd.get(tag))?.trim() || undefined;
-  /** EXIF writes an unknown date or offset as spaces around its colons ("   :  " on the E-M10 Mark IV). */
+  /**
+   * EXIF writes an unknown date or offset as spaces around its colons ("   :  " on the E-M10 Mark IV),
+   * and a camera whose clock was never set writes zeros ("0000:00:00 00:00:00" on the C-5050).
+   */
   const dateText = (ifd: Ifd, tag: number) => {
     const value = text(ifd, tag);
-    return value?.replace(/[\s:]/g, "") ? value : undefined;
+    return value?.replace(/[\s:0]/g, "") ? value : undefined;
   };
   const num = (ifd: Ifd, tag: number) => entryNumber(ifd.get(tag));
   return {

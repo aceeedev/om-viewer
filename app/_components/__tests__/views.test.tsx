@@ -3,7 +3,12 @@ import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { parseJpeg, readPhotoMetadata } from "@/lib/exif";
-import { buildOmJpeg, sampleCameraSettings, type Field } from "@/lib/exif/__tests__/helpers/build-jpeg";
+import {
+  buildMakerNote,
+  buildOmJpeg,
+  sampleCameraSettings,
+  type Field,
+} from "@/lib/exif/__tests__/helpers/build-jpeg";
 import { buildRecipe, type Recipe } from "@/lib/recipe";
 import { SAMPLES_DIR, sampleFiles } from "@/lib/test-utils/samples";
 import { FullView } from "../full-view";
@@ -78,6 +83,17 @@ function e1Recipe(): Recipe {
     { tag: 0x0506, type: "s16", value: [-3, -3, 3] },
   ];
   const result = parseJpeg(buildOmJpeg({ header: "OLYMP", subIfdAs: "embedded", model: "E-1", cameraSettings }));
+  if (!result.ok) throw new Error(result.error.message);
+  return buildRecipe(result.metadata);
+}
+
+/**
+ * An E-10 shot: an "OLYMP" maker note with only main-IFD tags, as the E-10, E-20 and older compacts
+ * write it, so no picture mode, white balance or CameraSettings block.
+ */
+function e10Recipe(): Recipe {
+  const makerNote = buildMakerNote("OLYMP", [{ tag: 0x0201, type: "u16", value: [2] }], false);
+  const result = parseJpeg(buildOmJpeg({ header: "OLYMP", le: false, model: "E-10", makerNote }));
   if (!result.ok) throw new Error(result.error.message);
   return buildRecipe(result.metadata);
 }
@@ -252,6 +268,18 @@ describe("SimpleView", () => {
     const t = text(<SimpleView recipe={syntheticRecipe([mode(99)])} />);
     expect(t).toContain("Unknown (99)");
     expect(t).toContain("isn't recognized");
+  });
+
+  it("says a camera without picture modes doesn't record one, with nothing more in Full details", () => {
+    const recipe = e10Recipe();
+    expect(recipe.raw).toEqual([]);
+    const t = text(<SimpleView recipe={recipe} />);
+    expect(t).toMatch(/^ Picture mode Not recorded This camera doesn't record a picture mode\. Settings Exposure Comp/);
+    expect(t).not.toContain("isn't recognized");
+    expect(t).not.toContain("Full details"); // its raw table would be empty
+    const full = text(<FullView recipe={recipe} />);
+    expect(full).toContain("Picture mode Mode Not recorded");
+    expect(full).not.toContain("White balance"); // not even "Color temperature Auto"
   });
 
   it("shows Color Creator as a hue ring, pointing at the hue out to its saturation", () => {

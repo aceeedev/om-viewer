@@ -10,7 +10,7 @@
  */
 import type { Choice, LabeledRange, Profile, Ranged, Recipe, ToneLevels, WhiteBalance } from "@/lib/recipe";
 import * as fmt from "./format";
-import { profileName, whiteBalanceMode } from "./sections";
+import { pictureModeRecorded, profileName, whiteBalanceMode } from "./sections";
 import { FILTERS } from "./simple/filter-wheel";
 import { MONOTONE_FILTERS, TONING, type Swatch } from "./simple/swatch-row";
 
@@ -43,11 +43,16 @@ function swatch(label: string, choice: Choice, swatches: readonly Swatch[]): Lin
   return [label, swatches.find((s) => s.id === choice.id)?.name ?? choice.label];
 }
 
-/** "OM SYSTEM PEN · Color Profile 2", "OLYMPUS OM-D E-M10 Mark IV · Art Mode". */
+/**
+ * "OM SYSTEM PEN · Color Profile 2", "OLYMPUS OM-D E-M10 Mark IV · Art Mode", or just the camera
+ * when it records no picture mode or settings ("OLYMPUS E-10").
+ */
 function title(recipe: Recipe): string {
   const { make, model } = recipe.camera;
   const camera = [fmt.cameraBrand(make), model && fmt.cameraModel(model)].filter(Boolean).join(" ");
-  return [camera, profileName(recipe.profile)].filter(Boolean).join(" · ");
+  const { profile } = recipe;
+  const mode = profile.kind === "unknown" && !pictureModeRecorded(profile) ? undefined : profileName(profile);
+  return [camera, mode].filter(Boolean).join(" · ");
 }
 
 /**

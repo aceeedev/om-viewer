@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { parseJpeg, readPhotoMetadata, type MakerNoteHeader } from "@/lib/exif";
+import { readPhotoMetadata, type MakerNoteHeader } from "@/lib/exif";
 import { buildRecipe, type Gradation, type Profile, type Ranged, type Recipe, type ToneLevels } from "@/lib/recipe";
 import {
   exiftoolSection,
@@ -34,17 +34,6 @@ function parseToneLevel(text: string): ToneLevels {
   }
   return tone;
 }
-
-/**
- * Of the photos with "OLYMP" maker notes, recipes are only read from the ones with a picture mode
- * (the E-330, E-400 and E-500) or picture settings (the E-1, E-300 and some compacts). The others
- * (the E-10, E-20 and most compacts) are only cross-checked by the parser's sample tests.
- */
-const recipeFiles = sampleFiles.filter((file) => {
-  const result = parseJpeg(readFileSync(path.join(SAMPLES_DIR, file)));
-  if (!result.ok || result.metadata.makerNote.header !== "OLYMP") return true;
-  return buildRecipe(result.metadata).profile.kind !== "unknown";
-});
 
 /**
  * A setting as ExifTool prints it: "0 (min -2, max 2)", or on the E-1's saturation "CS2 (min CS0,
@@ -95,7 +84,7 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
   // Printed values (no -n), with tag IDs (-D) and group-1 prefixes.
   const exiftool = runExiftool(["-a", "-u", "-D", "-G1", "-MakerNotes:all"]);
 
-  describe.each(recipeFiles)("%s", (file) => {
+  describe.each(sampleFiles)("%s", (file) => {
     let recipe: Recipe;
     let header: MakerNoteHeader;
     let section: ReturnType<typeof exiftoolSection>;
@@ -131,8 +120,13 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
 
     it("picture mode and profile kind", () => {
       if (printedIfAny("PictureMode") === undefined) {
-        // A camera without picture modes; the ones without picture settings either aren't tested.
-        expect(recipe.profile.kind).toBe("pictureSettings");
+        // A camera without picture modes: picture settings if it can change any of these.
+        const settable = ["CustomSaturation", "ContrastSetting", "SharpnessSetting"].some((name) => {
+          const printedValue = printedIfAny(name);
+          const range = printedValue && /\(min (\S+), max (\S+)\)$/.exec(printedValue);
+          return range && range[1] !== range[2];
+        });
+        expect(recipe.profile.kind).toBe(settable ? "pictureSettings" : "unknown");
         expect(recipe.profile.mode).toEqual({ id: -1, label: "Unknown" });
         return;
       }
@@ -205,7 +199,9 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
           break;
         }
         case "unknown":
-          throw new Error(`unexpected unknown profile for ${p.mode.label}`);
+          // Only a camera that records no picture mode (the E-10, E-20 and older compacts) has none.
+          expect(p.mode, "unknown picture mode").toEqual({ id: -1, label: "Unknown" });
+          break;
       }
     });
 
@@ -245,8 +241,14 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     });
 
     it("raw table names agree with exiftool", () => {
-      // Bodies with "OLYMP" maker notes record 15 to 40 CameraSettings tags; newer bodies over 50.
-      expect(recipe.raw.length).toBeGreaterThan(header === "OLYMP" ? 10 : 50);
+      // The E-10, E-20 and older compacts have no CameraSettings block, so nothing to list.
+      if (section.length === 0) {
+        expect(recipe.raw).toEqual([]);
+        return;
+      }
+      // Bodies with "OLYMP" maker notes record 4 (FE series) to about 40 CameraSettings tags; newer
+      // bodies over 50. The loop below checks each one exiftool lists is there.
+      expect(recipe.raw.length).toBeGreaterThan(header === "OLYMP" ? 0 : 50);
       // Skip exiftool's decoded sub-structures (AF/subject-detect info), whose IDs restart at 0.
       const topLevel = section.filter((t) => t.id >= 0x0100);
       for (const tag of topLevel) {
