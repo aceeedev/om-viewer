@@ -31,6 +31,25 @@ describe("buildRecipe on synthetic maker notes", () => {
     expect(recipe.profile.hues[11]).toEqual({ hue: "Yellow-green", value: 1, min: -5, max: 5 });
   });
 
+  it("reads picture mode 17 with no art filter as Color Profile 4", () => {
+    const hues: Field = { tag: 0x0539, type: "s16", value: [-5, 5, 0, 0, 3, 0, 0, 0, -2, 0, 0, 0, 0, 0] };
+    // The art filter Off, as COLOR4 photos store it, or no art filter tag at all.
+    const artFilterOff: Field[][] = [[{ tag: 0x0529, type: "u16", value: [0, 0, 0, 0] }], []];
+    for (const artFilter of artFilterOff) {
+      const recipe = recipeFor(withSettings([mode(17), hues, ...artFilter]));
+      expect(recipe.profile).toMatchObject({
+        kind: "colorProfile",
+        mode: { id: 17, label: "Color Profile 4", slot: 4 },
+        shading: { value: -3, min: -5, max: 5 },
+      });
+      if (recipe.profile.kind !== "colorProfile") throw new Error("wrong kind");
+      expect(recipe.profile.hues.filter((h) => h.value !== 0)).toEqual([
+        { hue: "Orange-red", value: 3, min: -5, max: 5 },
+        { hue: "Blue", value: -2, min: -5, max: 5 },
+      ]);
+    }
+  });
+
   it("decodes Monochrome Profile 4 with filter, strength, grain, shading and toning", () => {
     const recipe = recipeFor(
       withSettings([mode(18), { tag: 0x0537, type: "s16", value: [3, 0, 8, 1, 0, 3] }]),
@@ -75,7 +94,7 @@ describe("buildRecipe on synthetic maker notes", () => {
     });
   });
 
-  it("decodes Art Mode filter and effect", () => {
+  it("decodes Art Mode filter and effect when picture mode 17 has an art filter set", () => {
     const effect = new Array(20).fill(0);
     effect[4] = 0x8030;
     const recipe = recipeFor(

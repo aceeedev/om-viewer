@@ -99,7 +99,7 @@ export const PICTURE_MODES: Record<number, string> = {
   12: "Monochrome Profile 1",
   13: "Monochrome Profile 2",
   14: "Monochrome Profile 3",
-  17: "Art Mode",
+  17: "Art Mode", // Color Profile 4 when no art filter is set: see isColorProfile4 in build-recipe.ts
   18: "Monochrome Profile 4",
   256: "Monotone",
   512: "Sepia",
