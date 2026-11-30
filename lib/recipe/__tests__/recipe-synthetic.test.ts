@@ -190,6 +190,15 @@ describe("buildRecipe on synthetic maker notes", () => {
     expect(wb(1)).toMatchObject({ mode: { label: "Auto (Keep Warm Color Off)" }, keepWarmColor: false });
   });
 
+  it("leaves out Keep Warm Color for cameras with OLYMP maker notes, which predate it", () => {
+    const cameraSettings = withSettings([{ tag: 0x0500, type: "u16", value: [0] }]);
+    const result = parseJpeg(buildOmJpeg({ header: "OLYMP", subIfdAs: "embedded", cameraSettings }));
+    if (!result.ok) throw new Error(result.error.message);
+    const { whiteBalance } = buildRecipe(result.metadata);
+    expect(whiteBalance.mode?.label).toBe("Auto");
+    expect(whiteBalance.keepWarmColor).toBeUndefined();
+  });
+
   it("reads the white balance fine-tune as [amber, green], each signed", () => {
     const fineTune = (value: number[]) =>
       recipeFor(withSettings([{ tag: 0x0502, type: "s16", value }])).whiteBalance.fineTune;

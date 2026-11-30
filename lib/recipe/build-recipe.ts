@@ -53,11 +53,13 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
   const equipment: Ifd = metadata.makerNote.equipment ?? new Map();
   const { exif } = metadata;
   const gradation = readGradation(cs);
+  // The cameras that write "OLYMP" maker notes (the E-500 and older) predate Keep Warm Color.
+  const hasKeepWarmColor = metadata.makerNote.header !== "OLYMP";
 
   return {
     profile: readProfile(cs, gradation),
     tone: readTone(ints(cs, Tag.ToneLevel)),
-    whiteBalance: readWhiteBalance(cs),
+    whiteBalance: readWhiteBalance(cs, hasKeepWarmColor),
     processing: readProcessing(cs, gradation),
     exposure: {
       exposureTime: exif.exposureTime,
@@ -236,12 +238,13 @@ function readGradation(cs: Ifd): Gradation | undefined {
     : base;
 }
 
-function readWhiteBalance(cs: Ifd): WhiteBalance {
+function readWhiteBalance(cs: Ifd, hasKeepWarmColor: boolean): WhiteBalance {
   const mode = int(cs, Tag.WhiteBalance2);
   const temperature = int(cs, Tag.WhiteBalanceTemperature);
+  const keepWarmColor = mode === WB_AUTO ? true : mode === WB_AUTO_KEEP_WARM_OFF ? false : undefined;
   return {
     mode: choice(mode, WHITE_BALANCE_MODES),
-    keepWarmColor: mode === WB_AUTO ? true : mode === WB_AUTO_KEEP_WARM_OFF ? false : undefined,
+    keepWarmColor: hasKeepWarmColor ? keepWarmColor : undefined,
     temperature: temperature ? temperature : undefined,
     fineTune: readFineTune(ints(cs, Tag.WhiteBalanceFineTune)),
   };
