@@ -105,8 +105,7 @@ function parse(bytes: Uint8Array): ReadResult | "truncated" {
     const makerNoteEntry = exifIfd.get(ExifTag.MakerNote);
     if (!makerNoteEntry) return failure("no-makernote");
 
-    const start = makerNoteEntry.valueOffset;
-    const makerNote = parseOlympusMakerNote(tiff.sub(start, tiff.length - start));
+    const makerNote = parseOlympusMakerNote(tiff, makerNoteEntry.valueOffset);
     if (makerNote.kind === "unsupported") return failure("unsupported-makernote", exif.make);
 
     return { ok: true, metadata: { exif, ifd0, exifIfd, makerNote: makerNote.makerNote } };

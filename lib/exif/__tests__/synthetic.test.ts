@@ -37,18 +37,34 @@ describe("synthetic OM System / Olympus JPEGs", () => {
     { header: "OM SYSTEM", le: false },
     { header: "OLYMPUS", le: true },
     { header: "OLYMPUS", le: false },
+    { header: "OLYMP", le: true },
+    { header: "OLYMP", le: false },
   ] as const;
+  const versions = { "OM SYSTEM": 4, OLYMPUS: 3, OLYMP: 2 };
 
   it.each(variants)("decodes $header maker notes (littleEndian=$le)", ({ header, le }) => {
     const metadata = parseOk(buildOmJpeg({ header, le }));
     expect(metadata.makerNote.header).toBe(header);
     expect(metadata.makerNote.littleEndian).toBe(le);
-    expect(metadata.makerNote.version).toBe(header === "OM SYSTEM" ? 4 : 3);
+    expect(metadata.makerNote.version).toBe(versions[header]);
     expectSampleSettings(metadata);
   });
 
   it.each(["ifd", "long", "embedded"] as const)("follows sub-IFDs stored as %s", (subIfdAs) => {
     expectSampleSettings(parseOk(buildOmJpeg({ subIfdAs })));
+  });
+
+  it.each([true, false])("follows OLYMP sub-IFDs stored inline, as the E-1 to E-500 do (littleEndian=%s)", (le) => {
+    const metadata = parseOk(buildOmJpeg({ header: "OLYMP", le, subIfdAs: "embedded" }));
+    expect(metadata.makerNote.littleEndian).toBe(le);
+    expectSampleSettings(metadata);
+  });
+
+  it.each([true, false])("reads an OLYMP maker note in the other byte order from the TIFF header (TIFF littleEndian=%s)", (le) => {
+    // Software that rewrites the EXIF can change the TIFF header's order and leave the maker note.
+    const metadata = parseOk(buildOmJpeg({ header: "OLYMP", le, makerNoteLe: !le, subIfdAs: "embedded" }));
+    expect(metadata.makerNote.littleEndian).toBe(!le);
+    expectSampleSettings(metadata);
   });
 
   it("reads the standard EXIF basics", () => {

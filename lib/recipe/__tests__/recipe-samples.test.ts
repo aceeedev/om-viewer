@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { readPhotoMetadata } from "@/lib/exif";
+import { parseJpeg, readPhotoMetadata } from "@/lib/exif";
 import { buildRecipe, type Profile, type Ranged, type Recipe, type ToneLevels } from "@/lib/recipe";
 import {
   exiftoolSection,
@@ -35,6 +35,15 @@ function parseToneLevel(text: string): ToneLevels {
   return tone;
 }
 
+/**
+ * Recipes aren't read from "OLYMP" maker notes yet (E-1 to E-500, E-10, E-20 and older compacts),
+ * so those photos are only cross-checked by the parser's sample tests.
+ */
+const recipeFiles = sampleFiles.filter((file) => {
+  const result = parseJpeg(readFileSync(path.join(SAMPLES_DIR, file)));
+  return !result.ok || result.metadata.makerNote.header !== "OLYMP";
+});
+
 /** Tag 0x0502: ExifTool 13.60 and later call it WhiteBalanceFineTune; earlier versions, WhiteBalanceBracket. */
 const FINE_TUNE_NAMES = ["WhiteBalanceFineTune", "WhiteBalanceBracket"];
 
@@ -53,7 +62,7 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
   // Printed values (no -n), with tag IDs (-D) and group-1 prefixes.
   const exiftool = runExiftool(["-a", "-u", "-D", "-G1", "-MakerNotes:all"]);
 
-  describe.each(sampleFiles)("%s", (file) => {
+  describe.each(recipeFiles)("%s", (file) => {
     let recipe: Recipe;
     let section: ReturnType<typeof exiftoolSection>;
     const printed = (name: string): string => printedAny([name]);
