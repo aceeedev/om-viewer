@@ -16,6 +16,7 @@ export const MakerNoteTag = {
   Equipment: 0x2010,
   CameraSettings: 0x2020,
   RawDevelopment: 0x2030,
+  RawDevelopment2: 0x2031,
 } as const;
 
 export type MakerNoteHeader = "OM SYSTEM" | "OLYMPUS" | "OLYMP";
@@ -30,6 +31,11 @@ export interface OlympusMakerNote {
   cameraSettings?: Ifd;
   /** Cameras write it; OM Workspace rewrites it in its exports, saying there whether it edited the photo. */
   rawDevelopment?: Ifd;
+  /**
+   * OM Workspace's exports only: the settings it developed the raw file with, while CameraSettings
+   * keeps the camera's (issue #53). Holds them only when its tag 0x0001 is 1.
+   */
+  rawDevelopment2?: Ifd;
 }
 
 export type MakerNoteResult =
@@ -82,6 +88,7 @@ export function parseOlympusMakerNote(tiff: ByteReader, start: number): MakerNot
       equipment: readSubIfd(r, main, MakerNoteTag.Equipment),
       cameraSettings: readSubIfd(r, main, MakerNoteTag.CameraSettings),
       rawDevelopment: readSubIfd(r, main, MakerNoteTag.RawDevelopment),
+      rawDevelopment2: readSubIfd(r, main, MakerNoteTag.RawDevelopment2),
     },
   };
 }

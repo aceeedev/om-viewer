@@ -201,7 +201,7 @@ export function buildJpeg(tiff: Uint8Array | null, options: { fillerBytes?: numb
   return Uint8Array.from(out);
 }
 
-const ascii = (s: string) => Uint8Array.from([...s].map((c) => c.charCodeAt(0)));
+export const ascii = (s: string) => Uint8Array.from([...s].map((c) => c.charCodeAt(0)));
 
 /** Representative CameraSettings for a Color Profile 1 shot (values taken from a real PEN). */
 export const sampleCameraSettings: Field[] = [
@@ -243,6 +243,8 @@ export interface OmJpegOptions {
   cameraSettings?: Field[];
   /** A RawDevelopment block (0x2030) to add to the maker note; none by default. */
   rawDevelopment?: Field[];
+  /** A RawDevelopment2 block (0x2031), as OM Workspace exports have; none by default. */
+  rawDevelopment2?: Field[];
   /** IFD0's Model, "PEN" by default. */
   model?: string;
   /** IFD0's Software, the PEN's firmware "Version 1.0" by default. */
@@ -265,6 +267,9 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
         { tag: 0x2020, type: "ifd", as: subIfdAs, value: options.cameraSettings ?? sampleCameraSettings },
         ...(options.rawDevelopment
           ? [{ tag: 0x2030, type: "ifd", as: subIfdAs, value: options.rawDevelopment } satisfies Field]
+          : []),
+        ...(options.rawDevelopment2
+          ? [{ tag: 0x2031, type: "ifd", as: subIfdAs, value: options.rawDevelopment2 } satisfies Field]
           : []),
       ],
       options.makerNoteLe ?? le,
