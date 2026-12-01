@@ -243,6 +243,8 @@ export interface OmJpegOptions {
   cameraSettings?: Field[];
   /** IFD0's Model, "PEN" by default. */
   model?: string;
+  /** IFD0's Software, the PEN's firmware "Version 1.0" by default. */
+  software?: string;
   /** ExifIFD fields to add, or to use in place of the sample's ones with the same tag. */
   exifFields?: Field[];
   makerNote?: Uint8Array;
@@ -282,7 +284,7 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
     [
       { tag: 0x010f, type: "ascii", value: "OM Digital Solutions   " },
       { tag: 0x0110, type: "ascii", value: options.model ?? "PEN" },
-      { tag: 0x0131, type: "ascii", value: "Version 1.0" },
+      { tag: 0x0131, type: "ascii", value: options.software ?? "Version 1.0" },
       {
         tag: 0x8769,
         type: "ifd",

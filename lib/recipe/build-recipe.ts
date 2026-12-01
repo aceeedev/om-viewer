@@ -58,6 +58,7 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
   const gradation = readGradation(cs);
   // The cameras that write "OLYMP" maker notes (the E-500 and older) predate Keep Warm Color.
   const hasKeepWarmColor = metadata.makerNote.header !== "OLYMP";
+  const firmware = exif.software !== undefined && isCameraFirmware(exif.software);
 
   return {
     profile: readProfile(cs, gradation, exif.model),
@@ -76,7 +77,8 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
     camera: {
       make: exif.make,
       model: exif.model,
-      firmware: exif.software,
+      firmware: firmware ? exif.software : undefined,
+      software: firmware ? undefined : exif.software,
       cameraType: entryText(equipment.get(EQUIPMENT_CAMERA_TYPE))?.trim() || undefined,
     },
     lens: {
@@ -320,6 +322,21 @@ function readProcessing(cs: Ifd, gradation: Gradation | undefined): Processing {
     contrastSetting: rangedAt(ints(cs, Tag.ContrastSetting)),
     sharpnessSetting: rangedAt(ints(cs, Tag.SharpnessSetting)),
   };
+}
+
+// ---- camera ------------------------------------------------------------------
+
+/**
+ * Camera firmware as Olympus and OM System bodies write it in EXIF Software: "Version 1.0" (also
+ * "Version1.0" and "Version B.0"), "1.0" on some compacts, and "v558-76" or "42-0119" on the E-10,
+ * E-20 and older compacts. Software that saves the photo writes its own name there instead, e.g.
+ * "OM Workspace 2.4.1W" or "Adobe Photoshop Lightroom 6.3 (Macintosh)". Matching the camera's
+ * forms rather than a list of editors labels an editor we haven't seen as software too.
+ */
+const CAMERA_FIRMWARE = /^(?:Version ?[0-9A-Z]+\.\d+|\d+(?:\.\d+)+|v[0-9a-z]+-[0-9a-z]+|\d{2}-\d{4})$/i;
+
+function isCameraFirmware(software: string): boolean {
+  return CAMERA_FIRMWARE.test(software);
 }
 
 // ---- raw table ---------------------------------------------------------------

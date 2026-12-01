@@ -308,6 +308,7 @@ export function fullSections(recipe: Recipe): Section[] {
         camera.make ? { label: "Make", value: camera.make } : undefined,
         camera.model ? { label: "Model", value: camera.model } : undefined,
         camera.firmware ? { label: "Firmware", value: camera.firmware } : undefined,
+        camera.software ? { label: "Software", value: camera.software } : undefined,
         camera.cameraType ? { label: "Camera type code", value: camera.cameraType } : undefined,
         lens.model ? { label: "Lens", value: lens.model } : undefined,
       ),

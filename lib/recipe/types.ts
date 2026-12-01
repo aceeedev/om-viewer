@@ -176,8 +176,10 @@ export interface Exposure {
 export interface Camera {
   make?: string;
   model?: string;
-  /** Firmware string from EXIF Software, e.g. "Version 1.0". */
+  /** EXIF Software when the camera wrote it: its firmware, e.g. "Version 1.0". */
   firmware?: string;
+  /** EXIF Software when other software saved the photo, e.g. "OM Workspace 2.4.1W". */
+  software?: string;
   /** OM internal model code (Equipment 0x0100), e.g. "S0131". */
   cameraType?: string;
 }

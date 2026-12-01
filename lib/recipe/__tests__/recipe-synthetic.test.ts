@@ -294,6 +294,16 @@ describe("buildRecipe on synthetic maker notes", () => {
     expect(recipe.lens.model).toBe("OM 14-42mm F3.5-5.6 III");
   });
 
+  it("reads EXIF Software as firmware when the camera wrote it, and as software otherwise", () => {
+    const camera = (software: string) => recipeFor(sampleCameraSettings, { software }).camera;
+    for (const firmware of ["Version 1.0", "Version1.0", "Version B.0", "1.0", "v558-76", "V151-77", "v553u-A77", "42-0119"]) {
+      expect(camera(firmware), firmware).toMatchObject({ firmware, software: undefined });
+    }
+    for (const software of ["OM Workspace 2.4.1W", "OM Workspace 2.4M", "Adobe Photoshop Lightroom 6.3 (Macintosh)"]) {
+      expect(camera(software), software).toMatchObject({ firmware: undefined, software });
+    }
+  });
+
   it("lists every CameraSettings entry in the raw table, sorted, with names where known", () => {
     const recipe = recipeFor(sampleCameraSettings);
     expect(recipe.raw.map((r) => r.tag)).toEqual([...sampleCameraSettings.map((f) => f.tag)].sort((a, b) => a - b));

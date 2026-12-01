@@ -18,6 +18,9 @@ import { SimpleView } from "../simple-view";
 import { DIMMED_TEXT } from "../simple/panel-column";
 import { SCREEN_BACKGROUND, WHITE, contrast, hex, over, themeColor, type Rgb } from "./helpers/contrast";
 
+/** The committed "Try a sample" photos. */
+const PUBLIC_SAMPLES_DIR = path.join(import.meta.dirname, "..", "..", "..", "public", "samples");
+
 /** Markup as text: tags stripped and whitespace collapsed. */
 function plain(html: string): string {
   return html
@@ -568,6 +571,21 @@ describe("FullView", () => {
     expect(t).toContain("OM 14-42mm F3.5-5.6 III");
     expect(t).toMatch(/All maker-note values \(\d+\)/);
     expect(t).toContain("0x0539 ColorProfileSettings int16s[14] -5 5 4 4 4 4 0 -1 1 4 4 4 4 1");
+  });
+
+  it("labels EXIF Software as firmware, or as software when other software saved the photo", () => {
+    // Committed "Try a sample" photos: _10 straight from an OM-3, _16 exported from OM Workspace.
+    const full = (name: string) => {
+      const result = parseJpeg(new Uint8Array(readFileSync(path.join(PUBLIC_SAMPLES_DIR, name))));
+      if (!result.ok) throw new Error(result.error.message);
+      return text(<FullView recipe={buildRecipe(result.metadata)} />);
+    };
+    const camera = full("OM_recipe_sample_10.jpg");
+    expect(camera).toContain("Firmware Version 1.0");
+    expect(camera).not.toContain("Software");
+    const exported = full("OM_recipe_sample_16.jpg");
+    expect(exported).toContain("Software OM Workspace 2.4M");
+    expect(exported).not.toContain("Firmware");
   });
 
   it("lets a keyboard reach the raw table's sideways scroll", () => {

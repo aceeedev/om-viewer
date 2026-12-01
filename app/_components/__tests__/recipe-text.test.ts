@@ -329,6 +329,11 @@ describe("recipeText", () => {
     expect(recipeText(recipe(mode, { camera: {} }))).toBe("Unknown (99)");
   });
 
+  it("leaves out the editing software", () => {
+    const text = recipeText({ ...example, camera: { ...example.camera, software: "OM Workspace 2.4.1W" } });
+    expect(text).toBe(recipeText(example));
+  });
+
   it("leaves out the lens, date, firmware, camera code and raw values", () => {
     const text = recipeText({
       ...example,
@@ -357,6 +362,7 @@ describe.skipIf(sampleFiles.length === 0)("recipeText on every sample", () => {
       path.parse(file).name,
       r.lens.model,
       r.camera.firmware,
+      r.camera.software,
       r.camera.cameraType,
       r.exposure.dateTimeOriginal?.slice(0, 10), // the date: "2026:10:23"
     ];
