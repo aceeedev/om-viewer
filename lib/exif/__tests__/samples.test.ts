@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  entryNumber,
   readPhotoMetadata,
   type Ifd,
   type IfdEntry,
@@ -130,6 +131,12 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
       for (const t of expected) {
         expectSameValue(metadata.makerNote.cameraSettings!.get(t.id)!, t.val, `CameraSettings ${hex(t.id)}`);
       }
+    });
+
+    it("RawDevEditStatus matches", () => {
+      // Only in RawDevelopment (0x2030): OM Workspace changes it when it edits a photo.
+      const expected = (record["Olympus:RawDevEditStatus"] as ExiftoolTag | undefined)?.val;
+      expect(entryNumber(metadata.makerNote.rawDevelopment?.get(0x010b))).toBe(expected);
     });
 
     it.skipIf(!hasEquipment)("Equipment text tags match", () => {

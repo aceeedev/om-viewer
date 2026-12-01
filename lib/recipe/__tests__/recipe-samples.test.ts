@@ -13,6 +13,7 @@ import {
   SAMPLES_DIR,
   sampleFiles,
   samplesRunnable,
+  type ExiftoolTag,
 } from "@/lib/test-utils/samples";
 
 /** Parse ExifTool's "0 (min -2, max 2)" print format. */
@@ -254,6 +255,15 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       const editor = software !== undefined && EDITORS.test(software);
       expect(recipe.camera.firmware).toBe(editor ? undefined : software);
       expect(recipe.camera.software).toBe(editor ? software : undefined);
+    });
+
+    it("names the software the photo was edited in", () => {
+      // OM Workspace marks the exports it edits (issue #52); other editors leave the camera's status.
+      const status = (exiftool.get(file)!["Olympus:RawDevEditStatus"] as ExiftoolTag | undefined)?.val;
+      const editor = software !== undefined && EDITORS.test(software);
+      const omWorkspace = software?.startsWith("OM Workspace ") ?? false;
+      const edited = editor && (!omWorkspace || String(status).startsWith("Edited"));
+      expect(recipe.editedIn).toBe(edited ? software : undefined);
     });
 
     it("raw table names agree with exiftool", () => {
