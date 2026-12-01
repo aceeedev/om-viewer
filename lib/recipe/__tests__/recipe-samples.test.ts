@@ -13,6 +13,7 @@ import {
   SAMPLES_DIR,
   sampleFiles,
   samplesRunnable,
+  type ExiftoolTag,
 } from "@/lib/test-utils/samples";
 
 /** Parse ExifTool's "0 (min -2, max 2)" print format. */
@@ -69,6 +70,13 @@ function expectGradation(gradation: Gradation | undefined, printed: string | und
 /** Tag 0x0502: ExifTool 13.60 and later call it WhiteBalanceFineTune; earlier versions, WhiteBalanceBracket. */
 const FINE_TUNE_NAMES = ["WhiteBalanceFineTune", "WhiteBalanceBracket"];
 
+/**
+ * The software that saved photos in samples/, by the name it writes in EXIF Software. Every other
+ * sample came straight from a camera, which writes its firmware there. A sample from a new editor
+ * fails the Software test until it's added here.
+ */
+const EDITORS = /^(?:OM Workspace|Adobe Photoshop Lightroom) /;
+
 /** `artFilter` is the filter's name from `shotArtFilter`, if one is set. */
 function expectedKind(label: string, artFilter: string | undefined): Profile["kind"] {
   // An art filter sets the look whatever picture mode is stored with it (Natural on the E-M10 Mark IV).
@@ -87,6 +95,8 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
   describe.each(sampleFiles)("%s", (file) => {
     let recipe: Recipe;
     let header: MakerNoteHeader;
+    /** EXIF Software, as the parser read it (checked against exiftool in the exif samples test). */
+    let software: string | undefined;
     let section: ReturnType<typeof exiftoolSection>;
     const printed = (name: string): string => printedAny([name]);
     /** The printed value, or undefined when the camera doesn't record the tag (older bodies). */
@@ -115,6 +125,7 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       if (!result.ok) throw new Error(`${file}: ${result.error.message}`);
       recipe = buildRecipe(result.metadata);
       header = result.metadata.makerNote.header;
+      software = result.metadata.exif.software;
       section = exiftoolSection(exiftool.get(file)!, "Olympus:CameraSettingsVersion");
     });
 
@@ -238,6 +249,21 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       expectSetting(pr.customSaturation, printedIfAny("CustomSaturation"));
       expectSetting(pr.contrastSetting, printedIfAny("ContrastSetting"));
       expectSetting(pr.sharpnessSetting, printedIfAny("SharpnessSetting"));
+    });
+
+    it("EXIF Software is the camera's firmware, or the software that saved the photo", () => {
+      const editor = software !== undefined && EDITORS.test(software);
+      expect(recipe.camera.firmware).toBe(editor ? undefined : software);
+      expect(recipe.camera.software).toBe(editor ? software : undefined);
+    });
+
+    it("names the software the photo was edited in", () => {
+      // OM Workspace marks the exports it edits (issue #52); other editors leave the camera's status.
+      const status = (exiftool.get(file)!["Olympus:RawDevEditStatus"] as ExiftoolTag | undefined)?.val;
+      const editor = software !== undefined && EDITORS.test(software);
+      const omWorkspace = software?.startsWith("OM Workspace ") ?? false;
+      const edited = editor && (!omWorkspace || String(status).startsWith("Edited"));
+      expect(recipe.editedIn).toBe(edited ? software : undefined);
     });
 
     it("raw table names agree with exiftool", () => {

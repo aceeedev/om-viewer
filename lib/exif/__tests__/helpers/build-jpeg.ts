@@ -241,8 +241,12 @@ export interface OmJpegOptions {
   makerNoteLe?: boolean;
   subIfdAs?: "ifd" | "long" | "embedded";
   cameraSettings?: Field[];
+  /** A RawDevelopment block (0x2030) to add to the maker note; none by default. */
+  rawDevelopment?: Field[];
   /** IFD0's Model, "PEN" by default. */
   model?: string;
+  /** IFD0's Software, the PEN's firmware "Version 1.0" by default. */
+  software?: string;
   /** ExifIFD fields to add, or to use in place of the sample's ones with the same tag. */
   exifFields?: Field[];
   makerNote?: Uint8Array;
@@ -259,6 +263,9 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
         { tag: 0x0209, type: "undefined", value: ascii("OM SYSTEM CAMERA") },
         { tag: 0x2010, type: "ifd", as: subIfdAs, value: sampleEquipment },
         { tag: 0x2020, type: "ifd", as: subIfdAs, value: options.cameraSettings ?? sampleCameraSettings },
+        ...(options.rawDevelopment
+          ? [{ tag: 0x2030, type: "ifd", as: subIfdAs, value: options.rawDevelopment } satisfies Field]
+          : []),
       ],
       options.makerNoteLe ?? le,
       undefined,
@@ -282,7 +289,7 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
     [
       { tag: 0x010f, type: "ascii", value: "OM Digital Solutions   " },
       { tag: 0x0110, type: "ascii", value: options.model ?? "PEN" },
-      { tag: 0x0131, type: "ascii", value: "Version 1.0" },
+      { tag: 0x0131, type: "ascii", value: options.software ?? "Version 1.0" },
       {
         tag: 0x8769,
         type: "ifd",

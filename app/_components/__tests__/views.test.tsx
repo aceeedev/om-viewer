@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -13,10 +13,19 @@ import { buildRecipe, type Recipe } from "@/lib/recipe";
 import { SAMPLES_DIR, sampleFiles } from "@/lib/test-utils/samples";
 import { FullView } from "../full-view";
 import { LoadError, RecipeViewer } from "../recipe-viewer";
-import { profileName, profileSections } from "../sections";
+import { editedNote, profileName, profileSections } from "../sections";
 import { SimpleView } from "../simple-view";
 import { DIMMED_TEXT } from "../simple/panel-column";
 import { SCREEN_BACKGROUND, WHITE, contrast, hex, over, themeColor, type Rgb } from "./helpers/contrast";
+
+/** The committed "Try a sample" photos. */
+const PUBLIC_SAMPLES_DIR = path.join(import.meta.dirname, "..", "..", "..", "public", "samples");
+
+function publicSampleRecipe(name: string): Recipe {
+  const result = parseJpeg(new Uint8Array(readFileSync(path.join(PUBLIC_SAMPLES_DIR, name))));
+  if (!result.ok) throw new Error(`${name}: ${result.error.message}`);
+  return buildRecipe(result.metadata);
+}
 
 /** Markup as text: tags stripped and whitespace collapsed. */
 function plain(html: string): string {
@@ -570,9 +579,37 @@ describe("FullView", () => {
     expect(t).toContain("0x0539 ColorProfileSettings int16s[14] -5 5 4 4 4 4 0 -1 1 4 4 4 4 1");
   });
 
+  it("labels EXIF Software as firmware, or as software when other software saved the photo", () => {
+    // Committed "Try a sample" photos: _10 straight from an OM-3, _16 exported from OM Workspace.
+    const full = (name: string) => text(<FullView recipe={publicSampleRecipe(name)} />);
+    const camera = full("OM_recipe_sample_10.jpg");
+    expect(camera).toContain("Firmware Version 1.0");
+    expect(camera).not.toContain("Software");
+    const exported = full("OM_recipe_sample_16.jpg");
+    expect(exported).toContain("Software OM Workspace 2.4M");
+    expect(exported).not.toContain("Firmware");
+  });
+
   it("lets a keyboard reach the raw table's sideways scroll", () => {
     const html = renderToStaticMarkup(<FullView recipe={syntheticRecipe([])} />);
     expect(html).toMatch(/<div role="region" aria-label="Maker-note values" tabindex="0" class="overflow-x-auto focus-visible:outline-2 [^"]*"><table/);
+  });
+});
+
+describe("editedNote", () => {
+  it("names the software and says the recipe is the camera's settings", () => {
+    expect(editedNote({ ...syntheticRecipe([]), editedIn: "OM Workspace 2.5W" })).toBe(
+      "Edited in OM Workspace 2.5W. The recipe shows the camera's settings, not these edits.",
+    );
+    expect(editedNote(syntheticRecipe([]))).toBeUndefined();
+  });
+
+  it("is left out on every Try a sample photo, OM Workspace exports (_15 to _17) included", () => {
+    for (const name of readdirSync(PUBLIC_SAMPLES_DIR)) {
+      const recipe = publicSampleRecipe(name);
+      expect(editedNote(recipe), name).toBeUndefined();
+    }
+    expect(publicSampleRecipe("OM_recipe_sample_16.jpg").camera.software).toBe("OM Workspace 2.4M");
   });
 });
 

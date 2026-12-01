@@ -308,12 +308,22 @@ export function fullSections(recipe: Recipe): Section[] {
         camera.make ? { label: "Make", value: camera.make } : undefined,
         camera.model ? { label: "Model", value: camera.model } : undefined,
         camera.firmware ? { label: "Firmware", value: camera.firmware } : undefined,
+        camera.software ? { label: "Software", value: camera.software } : undefined,
         camera.cameraType ? { label: "Camera type code", value: camera.cameraType } : undefined,
         lens.model ? { label: "Lens", value: lens.model } : undefined,
       ),
     },
   ];
   return sections.filter((s) => s.rows.length > 0);
+}
+
+/**
+ * For a photo edited in other software, which the recipe doesn't show: "Edited in OM Workspace
+ * 2.4.1W. The recipe shows the camera's settings, not these edits."
+ */
+export function editedNote(recipe: Recipe): string | undefined {
+  if (!recipe.editedIn) return undefined;
+  return `Edited in ${recipe.editedIn}. The recipe shows the camera's settings, not these edits.`;
 }
 
 /** One-line shooting summary, e.g. "1/250 s · f/4 · ISO 200 · 20 mm". */

@@ -15,6 +15,7 @@ import { readIfd, TiffType, type Ifd } from "./tiff";
 export const MakerNoteTag = {
   Equipment: 0x2010,
   CameraSettings: 0x2020,
+  RawDevelopment: 0x2030,
 } as const;
 
 export type MakerNoteHeader = "OM SYSTEM" | "OLYMPUS" | "OLYMP";
@@ -27,6 +28,8 @@ export interface OlympusMakerNote {
   main: Ifd;
   equipment?: Ifd;
   cameraSettings?: Ifd;
+  /** Cameras write it; OM Workspace rewrites it in its exports, saying there whether it edited the photo. */
+  rawDevelopment?: Ifd;
 }
 
 export type MakerNoteResult =
@@ -78,6 +81,7 @@ export function parseOlympusMakerNote(tiff: ByteReader, start: number): MakerNot
       main,
       equipment: readSubIfd(r, main, MakerNoteTag.Equipment),
       cameraSettings: readSubIfd(r, main, MakerNoteTag.CameraSettings),
+      rawDevelopment: readSubIfd(r, main, MakerNoteTag.RawDevelopment),
     },
   };
 }
