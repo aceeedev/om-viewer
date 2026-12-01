@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Recipe } from "@/lib/recipe";
 import { randomSample, samplePath, type SamplePhoto } from "@/lib/sample-photos";
 import { photoOpenEvent, track, type OpenMethod } from "./analytics-events";
@@ -228,7 +228,7 @@ export function RecipeViewer() {
   const summary = exposureSummary(recipe);
   const shown = recipeToShow(recipe, settings);
   const showingDeveloped = shown !== recipe;
-  const edited = editedNote(recipe, showingDeveloped);
+  const edited = editedNote(recipe);
 
   const selectView = (next: View) => {
     if (next === view) return; // the view that's already showing: not a switch
@@ -273,14 +273,19 @@ export function RecipeViewer() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
-          {recipe.developed && <SettingsSwitch current={settings} onSelect={selectSettings} />}
-          <div role="group" aria-label="View" className="flex gap-8 border-b border-zinc-200">
-            <ViewButton current={view} value="simple" onSelect={selectView}>
-              Simple
-            </ViewButton>
-            <ViewButton current={view} value="full" onSelect={selectView}>
-              Full details
-            </ViewButton>
+          {/* The view tabs, with the settings switch at the row's right end. Where both don't fit
+              (a narrow phone), wrap-reverse moves the switch to its own line above the tabs. It
+              also makes items-start the bottom edge, so the tabs sit on the row's line. */}
+          <div className="flex flex-wrap-reverse items-start justify-between gap-x-6 gap-y-2 border-b border-zinc-200">
+            <div role="group" aria-label="View" className="flex gap-8">
+              <ViewButton current={view} value="simple" onSelect={selectView}>
+                Simple
+              </ViewButton>
+              <ViewButton current={view} value="full" onSelect={selectView}>
+                Full details
+              </ViewButton>
+            </div>
+            {recipe.developed && <SettingsSwitch current={settings} onSelect={selectSettings} />}
           </div>
 
           {view === "simple" ? <SimpleView recipe={shown} /> : <FullView recipe={shown} developed={showingDeveloped} />}
@@ -312,11 +317,12 @@ export function LoadError({ fileName, message, phoneMessage }: { fileName: strin
 }
 
 /**
- * Switches an OM Workspace export's recipe between the settings it was developed with and the
- * camera's, above the view tabs since it changes both views.
+ * Switches an OM Workspace export's recipe between the settings it was developed with ("Edited")
+ * and the camera's ("As shot"). It sits on the view tabs' row, in a light gray track so the tabs
+ * stay the row's strongest controls. Both options are bold, so switching doesn't change its width.
+ * The bottom margin lines its text up with the tabs'.
  */
 export function SettingsSwitch({ current, onSelect }: { current: Settings; onSelect: (settings: Settings) => void }) {
-  const labelId = useId();
   const option = (value: Settings, label: string) => {
     const active = current === value;
     return (
@@ -325,8 +331,10 @@ export function SettingsSwitch({ current, onSelect }: { current: Settings; onSel
         aria-pressed={active}
         onClick={() => onSelect(value)}
         className={
-          `rounded px-3 py-1 font-bold transition-colors ${FOCUS_RING} ` +
-          (active ? "bg-black text-white" : "text-zinc-600 hover:text-black")
+          `rounded-md px-3.5 py-1 font-bold whitespace-nowrap transition-colors ${FOCUS_RING} ` +
+          (active
+            ? "bg-white text-black shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_1px_rgb(0_0_0/0.06)]"
+            : "text-zinc-600 hover:text-black")
         }
       >
         {label}
@@ -334,14 +342,9 @@ export function SettingsSwitch({ current, onSelect }: { current: Settings; onSel
     );
   };
   return (
-    <div className="flex items-center gap-3 text-sm">
-      <span id={labelId} className="text-zinc-600">
-        Settings
-      </span>
-      <div role="group" aria-labelledby={labelId} className="flex gap-0.5 rounded-md border-[1.5px] border-black p-0.5">
-        {option("developed", "Developed")}
-        {option("camera", "Camera")}
-      </div>
+    <div role="group" aria-label="Settings" className="mb-2 flex gap-0.5 rounded-lg bg-zinc-100 p-[3px] text-sm">
+      {option("developed", "Edited")}
+      {option("camera", "As shot")}
     </div>
   );
 }

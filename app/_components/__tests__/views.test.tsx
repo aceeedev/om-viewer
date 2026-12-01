@@ -629,14 +629,8 @@ describe("editedNote", () => {
     expect(editedNote(syntheticRecipe([]))).toBeUndefined();
   });
 
-  it("says which settings the recipe shows, for an export OM Workspace recorded its settings in", () => {
-    const recipe = omWorkspaceExport();
-    expect(editedNote(recipe, true)).toBe(
-      "Edited in OM Workspace 2.5W. The recipe shows the settings it was developed with there.",
-    );
-    expect(editedNote(recipe, false)).toBe(
-      "Edited in OM Workspace 2.5W. The recipe shows the camera's settings, not these edits.",
-    );
+  it("only names the software for an export OM Workspace recorded its settings in, which the switch shows", () => {
+    expect(editedNote(omWorkspaceExport())).toBe("Edited in OM Workspace 2.5W.");
   });
 
   it("is left out on every Try a sample photo, OM Workspace exports (_15 to _17) included", () => {
@@ -675,16 +669,15 @@ describe("an OM Workspace export's developed settings", () => {
     expect(recipeToShow(recipe, "developed")).toBe(recipe);
   });
 
-  it("have a switch of two buttons above the views, the one showing pressed", () => {
+  it("have a switch of two buttons, Edited and As shot, the one showing pressed", () => {
     const html = renderToStaticMarkup(<SettingsSwitch current="developed" onSelect={() => {}} />);
-    expect(plain(html).trim()).toBe("Settings Developed Camera");
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Developed</);
-    expect(html).toMatch(/aria-pressed="false"[^>]*>Camera</);
-    // The group is named by its visible label.
-    const labelId = /<span id="([^"]+)"/.exec(html)?.[1];
-    expect(html).toContain(`role="group" aria-labelledby="${labelId}"`);
+    expect(plain(html).trim()).toBe("Edited As shot");
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Edited</);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>As shot</);
+    // No visible label: the group is named for screen readers.
+    expect(html).toMatch(/^<div role="group" aria-label="Settings"/);
     expect(renderToStaticMarkup(<SettingsSwitch current="camera" onSelect={() => {}} />)).toMatch(
-      /aria-pressed="true"[^>]*>Camera</,
+      /aria-pressed="true"[^>]*>As shot</,
     );
   });
 

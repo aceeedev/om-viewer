@@ -326,15 +326,14 @@ export function fullSections(recipe: Recipe): Section[] {
 
 /**
  * For a photo edited in other software, which settings the recipe shows: "Edited in OM Workspace
- * 2.4.1W. The recipe shows the camera's settings, not these edits." OM Workspace records the
- * settings it developed the raw file with, and those are shown when `showingDeveloped`.
+ * 2.4.1W. The recipe shows the camera's settings, not these edits." Where OM Workspace recorded
+ * the settings it developed the raw file with, the Edited / As shot switch says which are showing,
+ * so the note only names the software.
  */
-export function editedNote(recipe: Recipe, showingDeveloped = false): string | undefined {
+export function editedNote(recipe: Recipe): string | undefined {
   if (!recipe.editedIn) return undefined;
-  const shows = showingDeveloped
-    ? "the settings it was developed with there"
-    : "the camera's settings, not these edits";
-  return `Edited in ${recipe.editedIn}. The recipe shows ${shows}.`;
+  if (recipe.developed) return `Edited in ${recipe.editedIn}.`;
+  return `Edited in ${recipe.editedIn}. The recipe shows the camera's settings, not these edits.`;
 }
 
 /** One-line shooting summary, e.g. "1/250 s · f/4 · ISO 200 · 20 mm". */
