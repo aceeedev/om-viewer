@@ -411,7 +411,9 @@ const DEVELOPED_COLOR_PROFILES: Record<number, number> = {
   11: Dev.ColorProfile3Settings,
 };
 
-const INFERRED_HUES = "OM Workspace's tag for Color Profiles 2 and 3 is inferred, not checked (issue #53).";
+/** Unverified notes, shown under the values (issue #53 has the details). */
+const INFERRED_HUES =
+  "where OM Workspace stores Color Profiles 2 and 3 is inferred from Color Profile 1 and hasn't been confirmed.";
 
 /**
  * The settings OM Workspace developed the raw file with, when its export records them. Film grain,
@@ -449,7 +451,7 @@ const DEV_WB_KELVIN = 1;
 const DEV_WB_PRESET = 3;
 
 const DEVELOPED_FINE_TUNE =
-  "Which value is amber and which green, and how far OM Workspace goes, aren't confirmed (issue #53).";
+  "OM Workspace's values are read in the camera's order, amber first, which hasn't been confirmed, and how far it goes isn't known.";
 
 /**
  * White balance as OM Workspace records it (0x0101): a Kelvin value, a gray point, or a preset with

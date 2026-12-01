@@ -15,6 +15,7 @@ export type AnalyticsEvent =
   | { name: "photo_open"; params: { method: OpenMethod } }
   | { name: "photo_open_failed"; params: { method: OpenMethod; reason: LoadFailureReason } }
   | { name: "view_switch"; params: { view: "simple" | "full" } }
+  | { name: "settings_switch"; params: { settings: "developed" | "camera" } }
   | { name: "recipe_copy"; params: Record<string, never> };
 
 /** A recipe copied with "Copy as text". No parameters: neither the recipe nor the text goes with it. */

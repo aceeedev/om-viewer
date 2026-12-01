@@ -5,7 +5,7 @@ import { PanelColumn, SCREEN } from "./panel-column";
 import { PanelRow, UnverifiedMark } from "./panel-row";
 import { ExposureCompSlider, SettingSlider } from "./slider";
 import { ToneCurvePanel } from "./tone-curve-panel";
-import { WhiteBalanceAndSliders } from "./white-balance-panel";
+import { WhiteBalanceAndSliders, whiteBalanceNotes } from "./white-balance-panel";
 import { CENTER_GRAY, colorWheelFill } from "./wheel-fill";
 import { WHEEL, hueAngle, levelRadius, outlineSide, points, polar } from "./wheel-geometry";
 
@@ -15,7 +15,7 @@ import { WHEEL, hueAngle, levelRadius, outlineSide, points, polar } from "./whee
 export function ColorCreatorPanel({ profile, recipe }: { profile: ColorCreatorProfile; recipe: Recipe }) {
   const hue = steps(profile.color) ? profile.color : undefined;
   return (
-    <PanelRow notes={hue ? [{ label: "Hue", why: HUE_STEPS_UNVERIFIED }] : []}>
+    <PanelRow notes={[...(hue ? [{ label: "Hue", why: HUE_STEPS_UNVERIFIED }] : []), ...whiteBalanceNotes(recipe.whiteBalance)]}>
       {hue && <ColorCreatorWheel hue={hue} saturation={profile.strength} />}
       <ToneCurvePanel tone={recipe.tone} />
       <WhiteBalanceAndSliders wb={recipe.whiteBalance}>

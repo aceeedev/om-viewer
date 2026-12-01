@@ -3,6 +3,7 @@ import type { WhiteBalance, WhiteBalanceFineTune } from "@/lib/recipe";
 import * as fmt from "../format";
 import { HUE_SWATCHES, whiteBalanceMode } from "../sections";
 import { DIMMED_TEXT, PanelColumn, SCREEN } from "./panel-column";
+import { UnverifiedMark, type UnverifiedNote } from "./panel-row";
 import { SettingsScreen } from "./slider";
 import { TextRow } from "./swatch-row";
 import { BOX_CENTER, WB_SCREEN, cursorPosition } from "./white-balance-grid";
@@ -10,6 +11,12 @@ import { BOX_CENTER, WB_SCREEN, cursorPosition } from "./white-balance-grid";
 /** Each edge of the box in its direction's color, from the hue palette. */
 const AXIS = { green: HUE_SWATCHES.Green, amber: HUE_SWATCHES.Orange, magenta: HUE_SWATCHES.Magenta, blue: HUE_SWATCHES.Blue };
 const BOX_FILL = "#16161a";
+
+/** The footnote for a fine-tune marked unverified, as OM Workspace's is. For every panel's PanelRow. */
+export function whiteBalanceNotes(wb: WhiteBalance): UnverifiedNote[] {
+  const why = wb.fineTune?.amber.unverified;
+  return why ? [{ label: "Fine-tune", why }] : [];
+}
 
 /**
  * White balance as the camera shows it: the mode and the fine-tune ("A2.M2") across the top, the
@@ -41,6 +48,7 @@ function WhiteBalanceScreen({ wb }: { wb: WhiteBalance }) {
                 fine-tune {fmt.fineTuneWords(ft.amber.value, ft.green.value)} (
                 {fmt.rangeText(ft.amber.min, ft.amber.max)} each)
               </span>
+              {ft.amber.unverified && <UnverifiedMark />}
             </span>
           </p>
           {mode && mode.details.length > 0 && (

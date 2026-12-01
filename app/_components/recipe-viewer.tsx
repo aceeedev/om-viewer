@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Recipe } from "@/lib/recipe";
 import { randomSample, samplePath, type SamplePhoto } from "@/lib/sample-photos";
 import { photoOpenEvent, track, type OpenMethod } from "./analytics-events";
@@ -11,6 +11,7 @@ import { loadPhotoFile, loadPhotoUrl, type LoadResult } from "./load-photo";
 import { SampleCredit, SampleSourceNote, TrySampleButton } from "./samples";
 import { editedNote, exposureSummary } from "./sections";
 import { SimpleView } from "./simple-view";
+import { FOCUS_RING } from "./text-link";
 
 /** Where a photo came from, besides a file: a pasted link (shown again in the link field) or a sample. */
 interface Origin {
@@ -27,12 +28,25 @@ type ViewerState =
 type View = "simple" | "full";
 
 /**
+ * For a photo OM Workspace developed: the settings it developed the raw file with, which are what
+ * the photo looks like, or the camera's.
+ */
+export type Settings = "developed" | "camera";
+
+/** The recipe with the developed settings in place of the camera's, if those are the ones to show. */
+export function recipeToShow(recipe: Recipe, settings: Settings): Recipe {
+  return settings === "developed" && recipe.developed ? { ...recipe, ...recipe.developed } : recipe;
+}
+
+/**
  * Open a photo and show its recipe. Everything happens in the browser: a file is read with the
  * File API, a pasted link is downloaded by the browser itself, and the photo is never sent anywhere.
  */
 export function RecipeViewer() {
   const [state, setState] = useState<ViewerState>({ status: "idle" });
   const [view, setView] = useState<View>("simple");
+  /** Back to the developed settings with each photo opened, as they're what it looks like. */
+  const [settings, setSettings] = useState<Settings>("developed");
   const [dragging, setDragging] = useState(false);
   /** The photo being opened. Aborted when another one replaces it, so stale results are dropped. */
   const inFlight = useRef<AbortController | null>(null);
@@ -64,6 +78,7 @@ export function RecipeViewer() {
       // A newer photo was opened meanwhile, or the viewer unmounted. Dropped, and not counted.
       if (controller.signal.aborted) return;
       track(photoOpenEvent(method, result)); // only how it was opened, and why it failed
+      if (result.ok) setSettings("developed");
       setState(
         result.ok
           ? {
@@ -211,12 +226,19 @@ export function RecipeViewer() {
     .filter(Boolean)
     .join(" · ");
   const summary = exposureSummary(recipe);
-  const edited = editedNote(recipe);
+  const shown = recipeToShow(recipe, settings);
+  const showingDeveloped = shown !== recipe;
+  const edited = editedNote(recipe, showingDeveloped);
 
   const selectView = (next: View) => {
     if (next === view) return; // the view that's already showing: not a switch
     setView(next);
     track({ name: "view_switch", params: { view: next } });
+  };
+  const selectSettings = (next: Settings) => {
+    if (next === settings) return;
+    setSettings(next);
+    track({ name: "settings_switch", params: { settings: next } });
   };
 
   return (
@@ -251,6 +273,7 @@ export function RecipeViewer() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
+          {recipe.developed && <SettingsSwitch current={settings} onSelect={selectSettings} />}
           <div role="group" aria-label="View" className="flex gap-8 border-b border-zinc-200">
             <ViewButton current={view} value="simple" onSelect={selectView}>
               Simple
@@ -260,7 +283,7 @@ export function RecipeViewer() {
             </ViewButton>
           </div>
 
-          {view === "simple" ? <SimpleView recipe={recipe} /> : <FullView recipe={recipe} />}
+          {view === "simple" ? <SimpleView recipe={shown} /> : <FullView recipe={shown} developed={showingDeveloped} />}
         </div>
       </div>
     </>
@@ -285,6 +308,41 @@ export function LoadError({ fileName, message, phoneMessage }: { fileName: strin
         message
       )}
     </p>
+  );
+}
+
+/**
+ * Switches an OM Workspace export's recipe between the settings it was developed with and the
+ * camera's, above the view tabs since it changes both views.
+ */
+export function SettingsSwitch({ current, onSelect }: { current: Settings; onSelect: (settings: Settings) => void }) {
+  const labelId = useId();
+  const option = (value: Settings, label: string) => {
+    const active = current === value;
+    return (
+      <button
+        type="button"
+        aria-pressed={active}
+        onClick={() => onSelect(value)}
+        className={
+          `rounded px-3 py-1 font-bold transition-colors ${FOCUS_RING} ` +
+          (active ? "bg-black text-white" : "text-zinc-600 hover:text-black")
+        }
+      >
+        {label}
+      </button>
+    );
+  };
+  return (
+    <div className="flex items-center gap-3 text-sm">
+      <span id={labelId} className="text-zinc-600">
+        Settings
+      </span>
+      <div role="group" aria-labelledby={labelId} className="flex gap-0.5 rounded-md border-[1.5px] border-black p-0.5">
+        {option("developed", "Developed")}
+        {option("camera", "Camera")}
+      </div>
+    </div>
   );
 }
 

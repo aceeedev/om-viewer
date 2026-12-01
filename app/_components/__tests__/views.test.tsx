@@ -6,13 +6,16 @@ import { parseJpeg, readPhotoMetadata } from "@/lib/exif";
 import {
   buildMakerNote,
   buildOmJpeg,
+  developedMode,
   sampleCameraSettings,
+  sampleRawDevelopment2,
+  withFields,
   type Field,
 } from "@/lib/exif/__tests__/helpers/build-jpeg";
 import { buildRecipe, type Recipe } from "@/lib/recipe";
 import { SAMPLES_DIR, sampleFiles } from "@/lib/test-utils/samples";
 import { FullView } from "../full-view";
-import { LoadError, RecipeViewer } from "../recipe-viewer";
+import { LoadError, RecipeViewer, recipeToShow, SettingsSwitch } from "../recipe-viewer";
 import { editedNote, profileName, profileSections } from "../sections";
 import { SimpleView } from "../simple-view";
 import { DIMMED_TEXT } from "../simple/panel-column";
@@ -78,6 +81,23 @@ function syntheticRecipe(overrides: Field[]): Recipe {
 }
 
 const mode = (id: number): Field => ({ tag: 0x0520, type: "u16", value: [id, 2] });
+
+/**
+ * An export OM Workspace 2.5W developed in Vivid (saturation +1, contrast +2, sharpness −1) from a
+ * shot the camera recorded as Color Profile 1, with some of its RawDevelopment2 tags replaced.
+ */
+function omWorkspaceExport(overrides: Field[] = []): Recipe {
+  const vivid: Field[] = [
+    developedMode(1),
+    { tag: 0x0105, type: "s16", value: [2, -2, 2] },
+    { tag: 0x0106, type: "s16", value: [-1, -2, 2] },
+    { tag: 0x0107, type: "s16", value: [1, -2, 2] },
+  ];
+  const rawDevelopment2 = withFields(withFields(sampleRawDevelopment2, vivid), overrides);
+  const result = parseJpeg(buildOmJpeg({ software: "OM Workspace 2.5W", rawDevelopment2 }));
+  if (!result.ok) throw new Error(result.error.message);
+  return buildRecipe(result.metadata);
+}
 
 /** Picture mode 17 with an art filter set (Grainy Film II). Without one, 17 is Color Profile 4. */
 const art: Field[] = [mode(17), { tag: 0x0529, type: "u16", value: [19, 0, 0, 0] }];
@@ -604,6 +624,16 @@ describe("editedNote", () => {
     expect(editedNote(syntheticRecipe([]))).toBeUndefined();
   });
 
+  it("says which settings the recipe shows, for an export OM Workspace recorded its settings in", () => {
+    const recipe = omWorkspaceExport();
+    expect(editedNote(recipe, true)).toBe(
+      "Edited in OM Workspace 2.5W. The recipe shows the settings it was developed with there.",
+    );
+    expect(editedNote(recipe, false)).toBe(
+      "Edited in OM Workspace 2.5W. The recipe shows the camera's settings, not these edits.",
+    );
+  });
+
   it("is left out on every Try a sample photo, OM Workspace exports (_15 to _17) included", () => {
     for (const name of readdirSync(PUBLIC_SAMPLES_DIR)) {
       const recipe = publicSampleRecipe(name);
@@ -612,6 +642,68 @@ describe("editedNote", () => {
       expect(recipe.developed, name).toBeUndefined();
     }
     expect(publicSampleRecipe("OM_recipe_sample_16.jpg").camera.software).toBe("OM Workspace 2.4M");
+  });
+});
+
+describe("an OM Workspace export's developed settings", () => {
+  const camera = () => recipeToShow(omWorkspaceExport(), "camera");
+  const developed = (overrides: Field[] = []) => recipeToShow(omWorkspaceExport(overrides), "developed");
+
+  it("show in place of the camera's, which the switch brings back", () => {
+    const recipe = omWorkspaceExport();
+    expect(recipeToShow(recipe, "developed").profile.mode.label).toBe("Vivid");
+    expect(recipeToShow(recipe, "camera")).toBe(recipe);
+    expect(recipe.profile.mode.label).toBe("Color Profile 1");
+    // Only the settings change: the shot and the camera are the photo's.
+    const shown = recipeToShow(recipe, "developed");
+    expect([shown.exposure, shown.camera, shown.lens, shown.editedIn]).toEqual([
+      recipe.exposure,
+      recipe.camera,
+      recipe.lens,
+      recipe.editedIn,
+    ]);
+  });
+
+  it("aren't there to switch to for a camera JPEG", () => {
+    const recipe = syntheticRecipe([]);
+    expect(recipe.developed).toBeUndefined();
+    expect(recipeToShow(recipe, "developed")).toBe(recipe);
+  });
+
+  it("have a switch of two buttons above the views, the one showing pressed", () => {
+    const html = renderToStaticMarkup(<SettingsSwitch current="developed" onSelect={() => {}} />);
+    expect(plain(html).trim()).toBe("Settings Developed Camera");
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Developed</);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>Camera</);
+    // The group is named by its visible label.
+    const labelId = /<span id="([^"]+)"/.exec(html)?.[1];
+    expect(html).toContain(`role="group" aria-labelledby="${labelId}"`);
+    expect(renderToStaticMarkup(<SettingsSwitch current="camera" onSelect={() => {}} />)).toMatch(
+      /aria-pressed="true"[^>]*>Camera</,
+    );
+  });
+
+  it("show in the Simple view, with OM Workspace's fine-tune marked unverified", () => {
+    const t = text(<SimpleView recipe={developed()} />);
+    expect(t).toContain("Picture mode Vivid");
+    expect(t).toContain("* Fine-tune is unverified: OM Workspace's values are read in the camera's order, amber first");
+    expect(text(<SimpleView recipe={camera()} />)).not.toContain("is unverified");
+  });
+
+  it("list RawDevelopment2's entries in Full details, where the camera's list CameraSettings'", () => {
+    expect(text(<FullView recipe={developed()} developed />)).toContain(
+      "Every entry in OM Workspace's RawDevelopment2 maker-note block, as stored.",
+    );
+    expect(text(<FullView recipe={camera()} />)).toContain("Every entry in the camera's CameraSettings maker-note block, as stored.");
+  });
+
+  it("mark Color Profile 2's hues as inferred, in both views", () => {
+    const hues: Field = { tag: 0x012c, type: "s16", value: [-7, 7, 3, ...Array<number>(11).fill(0)] };
+    const recipe = developed([developedMode(10), hues]);
+    expect(recipe.profile.mode.label).toBe("Color Profile 2");
+    const why = "where OM Workspace stores Color Profiles 2 and 3 is inferred from Color Profile 1";
+    expect(text(<SimpleView recipe={recipe} />)).toContain(`* Every hue is unverified: ${why}`);
+    expect(text(<FullView recipe={recipe} developed />)).toContain(`Yellow +3 (−7 to +7) Unverified: ${why}`);
   });
 });
 

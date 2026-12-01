@@ -4,7 +4,10 @@ import { buildRecipe, type Recipe } from "@/lib/recipe";
 import {
   buildMakerNote,
   buildOmJpeg,
+  developedMode,
   sampleCameraSettings,
+  sampleRawDevelopment2,
+  withFields,
   type Field,
   type OmJpegOptions,
 } from "@/lib/exif/__tests__/helpers/build-jpeg";
@@ -23,39 +26,8 @@ function recipeFor(cameraSettings: Field[], options: OmJpegOptions = {}): Recipe
 
 const mode = (id: number): Field => ({ tag: 0x0520, type: "u16", value: [id, 2] });
 
-/** RawDevelopment2's picture mode (0x010c). */
-const developedMode = (id: number): Field => ({ tag: 0x010c, type: "u16", value: [id] });
-
-const noHues = [0, 0, ...Array<number>(12).fill(0)];
-
-/**
- * A RawDevelopment2 block as OM Workspace 2.5W wrote it for a PEN raw file with only the exposure
- * changed (issue #53), with some tags replaced or added.
- */
-function developedBlock(overrides: Field[] = []): Field[] {
-  const asShot: Field[] = [
-    { tag: 0x0001, type: "u16", value: [1] },
-    { tag: 0x0101, type: "u16", value: [3] },
-    { tag: 0x0102, type: "u16", value: [0] },
-    { tag: 0x0103, type: "s16", value: [1, 1] },
-    { tag: 0x0105, type: "s16", value: [-2, -2, 2] },
-    { tag: 0x0106, type: "s16", value: [-2, -2, 2] },
-    { tag: 0x0107, type: "s16", value: [0, -2, 2] },
-    { tag: 0x0109, type: "u16", value: [0] },
-    { tag: 0x010a, type: "u16", value: [2] },
-    developedMode(2),
-    { tag: 0x0121, type: "u16", value: [0, 0, 0, 0] },
-    { tag: 0x0123, type: "u16", value: [0] },
-    { tag: 0x0125, type: "s16", value: [0, 0, 0, 0, 0, 0] },
-    { tag: 0x0126, type: "s16", value: [-31999, 4, -14, 14, -31998, -4, -14, 14, -31997, 0, -14, 14] },
-    { tag: 0x0127, type: "s16", value: noHues },
-    { tag: 0x0128, type: "s16", value: [0, 0, 0, 0, 0, 0] },
-    { tag: 0x012c, type: "s16", value: noHues },
-    { tag: 0x012d, type: "s16", value: noHues },
-  ];
-  const replaced = new Set(overrides.map((f) => f.tag));
-  return [...asShot.filter((f) => !replaced.has(f.tag)), ...overrides];
-}
+/** sampleRawDevelopment2 with some tags replaced or added. */
+const developedBlock = (overrides: Field[] = []) => withFields(sampleRawDevelopment2, overrides);
 
 describe("buildRecipe on synthetic maker notes", () => {
   it("decodes a Color Profile with all 12 hues and shading", () => {
