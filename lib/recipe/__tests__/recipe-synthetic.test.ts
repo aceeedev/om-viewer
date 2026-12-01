@@ -304,6 +304,33 @@ describe("buildRecipe on synthetic maker notes", () => {
     }
   });
 
+  describe("names the software a photo was edited in", () => {
+    /** A RawDevelopment block with RawDevEditStatus (0x010b): 0 Original, 1 Edited (Landscape). */
+    const rawDevelopment = (status: number): Field[] => [{ tag: 0x010b, type: "u16", value: [status] }];
+    const editedIn = (options: OmJpegOptions) => recipeFor(sampleCameraSettings, options).editedIn;
+
+    it("for an OM Workspace export marked Edited", () => {
+      expect(editedIn({ software: "OM Workspace 2.5W", rawDevelopment: rawDevelopment(1) })).toBe("OM Workspace 2.5W");
+    });
+
+    it("not for an OM Workspace export marked Original, or with no RawDevelopment block", () => {
+      expect(editedIn({ software: "OM Workspace 2.4M", rawDevelopment: rawDevelopment(0) })).toBeUndefined();
+      expect(editedIn({ software: "OM Workspace 2.4M" })).toBeUndefined();
+    });
+
+    it("for another editor, which leaves the camera's Original", () => {
+      const software = "Adobe Photoshop Lightroom 6.3 (Macintosh)";
+      expect(editedIn({ software, rawDevelopment: rawDevelopment(0) })).toBe(software);
+      expect(editedIn({ software })).toBe(software);
+    });
+
+    it("not for a photo straight from the camera, whatever its RawDevEditStatus", () => {
+      expect(editedIn({ rawDevelopment: rawDevelopment(0) })).toBeUndefined();
+      expect(editedIn({ rawDevelopment: rawDevelopment(1) })).toBeUndefined();
+      expect(editedIn({})).toBeUndefined();
+    });
+  });
+
   it("lists every CameraSettings entry in the raw table, sorted, with names where known", () => {
     const recipe = recipeFor(sampleCameraSettings);
     expect(recipe.raw.map((r) => r.tag)).toEqual([...sampleCameraSettings.map((f) => f.tag)].sort((a, b) => a - b));

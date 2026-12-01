@@ -317,6 +317,15 @@ export function fullSections(recipe: Recipe): Section[] {
   return sections.filter((s) => s.rows.length > 0);
 }
 
+/**
+ * For a photo edited in other software, which the recipe doesn't show: "Edited in OM Workspace
+ * 2.4.1W. The recipe shows the camera's settings, not these edits."
+ */
+export function editedNote(recipe: Recipe): string | undefined {
+  if (!recipe.editedIn) return undefined;
+  return `Edited in ${recipe.editedIn}. The recipe shows the camera's settings, not these edits.`;
+}
+
 /** One-line shooting summary, e.g. "1/250 s · f/4 · ISO 200 · 20 mm". */
 export function exposureSummary(recipe: Recipe): string {
   const ex = recipe.exposure;

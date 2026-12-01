@@ -9,7 +9,7 @@ import * as fmt from "./format";
 import { FullView } from "./full-view";
 import { loadPhotoFile, loadPhotoUrl, type LoadResult } from "./load-photo";
 import { SampleCredit, SampleSourceNote, TrySampleButton } from "./samples";
-import { exposureSummary } from "./sections";
+import { editedNote, exposureSummary } from "./sections";
 import { SimpleView } from "./simple-view";
 
 /** Where a photo came from, besides a file: a pasted link (shown again in the link field) or a sample. */
@@ -211,6 +211,7 @@ export function RecipeViewer() {
     .filter(Boolean)
     .join(" · ");
   const summary = exposureSummary(recipe);
+  const edited = editedNote(recipe);
 
   const selectView = (next: View) => {
     if (next === view) return; // the view that's already showing: not a switch
@@ -239,6 +240,7 @@ export function RecipeViewer() {
             </p>
             {cameraLine && <p className="font-medium">{cameraLine}</p>}
             {summary && <p className="text-sm text-zinc-600">{summary}</p>}
+            {edited && <p className="text-sm text-zinc-600">{edited}</p>}
             {sample && (
               <div className="pt-1">
                 <SampleCredit photo={sample} />

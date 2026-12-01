@@ -209,5 +209,10 @@ export interface Recipe {
   exposure: Exposure;
   camera: Camera;
   lens: Lens;
+  /**
+   * The software the photo was edited in, as EXIF Software names it, e.g. "OM Workspace 2.4.1W".
+   * Set when the photo looks different from these settings: they're the camera's, not the edits.
+   */
+  editedIn?: string;
   raw: RawSetting[];
 }
