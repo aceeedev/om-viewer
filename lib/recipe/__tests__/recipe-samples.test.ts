@@ -274,6 +274,67 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       expect(recipe.developed !== undefined).toBe(developedFlag(file) === 1);
     });
 
+    it.skipIf(developedFlag(file) !== 1)("developed settings match ExifTool's RawDevelopment2", () => {
+      const { profile, tone, whiteBalance: wb, processing } = recipe.developed!;
+      const record = exiftool.get(file)!;
+      /** A RawDevelopment2 tag as ExifTool prints it. The ones it doesn't name go by ID ("Olympus_RawDevelopment2_0x0126"). */
+      const rawDev = (name: string) => String((record[`Olympus:${name}`] as ExiftoolTag | undefined)?.val);
+      const numbers = (name: string) => rawDev(name).split(" ").map(Number);
+      /** Three numbers from `at` on: value, min, max. */
+      const rangedAt = (values: number[], at = 0): Ranged => ({ value: values[at], min: values[at + 1], max: values[at + 2] });
+      const bare = (r: Ranged | undefined) => r && { value: r.value, min: r.min, max: r.max };
+
+      // ExifTool names Vivid, Natural, Muted, Monotone and Sepia, and prints the camera's other IDs as unknown.
+      const mode = rawDev("RawDevPictureMode");
+      const unknownMode = /^Unknown \((\d+)\)$/.exec(mode)?.[1];
+      if (unknownMode) expect(profile.mode.id).toBe(Number(unknownMode));
+      else expect(profile.mode.label).toBe(mode);
+      if ("contrast" in profile) {
+        expect(bare(profile.contrast)).toEqual(rangedAt(numbers("RawDevContrastValue")));
+        expect(bare(profile.sharpness)).toEqual(rangedAt(numbers("RawDevSharpnessValue")));
+      }
+      if (profile.kind === "standard") {
+        expect(bare(profile.saturation)).toEqual(rangedAt(numbers("RawDevSaturationEmphasis")));
+      }
+      switch (profile.kind) {
+        case "colorProfile": {
+          const settings = numbers("Olympus_RawDevelopment2_0x0127");
+          if (profile.mode.id === 9) expect(profile.hues.map((h) => [h.value, h.min, h.max])).toEqual(settings.slice(2).map((v) => [v, settings[0], settings[1]]));
+          break;
+        }
+        case "monochromeProfile": {
+          const settings = numbers("Olympus_RawDevelopment2_0x0128");
+          expect(profile.filter?.id).toBe(settings[0]);
+          expect(bare(profile.filterStrength)).toEqual(rangedAt(settings, 3));
+          break;
+        }
+        case "colorCreator": {
+          const settings = numbers("Olympus_RawDevelopment2_0x0125");
+          expect([bare(profile.color), bare(profile.strength)]).toEqual([rangedAt(settings), rangedAt(settings, 3)]);
+          break;
+        }
+      }
+
+      // Highlight & Shadow, in the camera's ToneLevel groups of four.
+      const levels = numbers("Olympus_RawDevelopment2_0x0126");
+      expect(levels.filter((_, i) => i % 4 === 0)).toEqual([-31999, -31998, -31997]);
+      expect([tone.highlights, tone.shadows, tone.midtones].map(bare)).toEqual([1, 5, 9].map((at) => rangedAt(levels, at)));
+
+      // White balance: a Kelvin value, or a preset (3, which ExifTool doesn't name) by the camera's ID.
+      const kind = rawDev("RawDevWhiteBalance");
+      if (kind === "Color Temperature") {
+        expect([wb.mode?.label, wb.temperature]).toEqual([kind, Number(rawDev("RawDevWhiteBalanceValue"))]);
+      } else {
+        expect(kind).toBe("Unknown (3)");
+        expect(wb.mode?.id).toBe(Number(rawDev("Olympus_RawDevelopment2_0x0123")));
+      }
+      expect(wb.fineTune && [wb.fineTune.amber.value, wb.fineTune.green.value]).toEqual(numbers("RawDevWBFineAdjustment"));
+
+      expect(processing.colorSpace?.label).toBe(rawDev("RawDevColorSpace"));
+      const noiseReduction = processing.noiseReduction && (processing.noiseReduction.join(", ") || "(none)");
+      expect(noiseReduction).toBe(rawDev("RawDevNoiseReduction"));
+    });
+
     it("raw table names agree with exiftool", () => {
       // The E-10, E-20 and older compacts have no CameraSettings block, so nothing to list.
       if (section.length === 0) {
