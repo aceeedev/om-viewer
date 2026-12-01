@@ -46,7 +46,9 @@ function expectSameValue(entry: IfdEntry, expected: unknown, label: string) {
     return;
   }
   const ours = tokens(entry);
-  const theirs = typeof expected === "number" ? [String(expected)] : String(expected).split(" ");
+  // exiftool prints a tag with no values (RawDevelopment2's 0x0108) as "".
+  const theirs =
+    typeof expected === "number" ? [String(expected)] : expected === "" ? [] : String(expected).split(" ");
   expect(ours.length, `${label} value count`).toBe(theirs.length);
   ours.forEach((token, i) => {
     const a = Number(token);
@@ -71,6 +73,12 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
     const record = exiftool.get(file)!;
     const hasCameraSettings = "Olympus:CameraSettingsVersion" in record;
     const hasEquipment = "Olympus:EquipmentVersion" in record;
+    // OM Workspace's exports only. exiftool's JSON keeps one key per tag name, so look for names
+    // that RawDevelopment2 has and RawDevelopment doesn't. An export whose edits weren't saved has
+    // only 0x0001 (0) in it.
+    const hasRawDevelopment2 = ["Olympus:RawDevPictureMode", "Olympus:Olympus_RawDevelopment2_0x0001"].some(
+      (key) => key in record,
+    );
     let result: ReadResult;
     let metadata: PhotoMetadata;
 
@@ -89,6 +97,7 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
       // The E-10, E-20 and older compacts keep all their settings in the main maker-note IFD.
       expect(metadata.makerNote.cameraSettings !== undefined).toBe(hasCameraSettings);
       expect(metadata.makerNote.equipment !== undefined).toBe(hasEquipment);
+      expect(metadata.makerNote.rawDevelopment2 !== undefined).toBe(hasRawDevelopment2);
     });
 
     it("EXIF basics match", () => {
@@ -137,6 +146,20 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
       // Only in RawDevelopment (0x2030): OM Workspace changes it when it edits a photo.
       const expected = (record["Olympus:RawDevEditStatus"] as ExiftoolTag | undefined)?.val;
       expect(entryNumber(metadata.makerNote.rawDevelopment?.get(0x010b))).toBe(expected);
+    });
+
+    it.skipIf(!hasRawDevelopment2)("every RawDevelopment2 tag matches", () => {
+      const block = metadata.makerNote.rawDevelopment2!;
+      // The section runs on into RawDevSubIFD, a block inside this one (its pointer is 0x8000).
+      const expected = exiftoolSection(record, "Olympus:RawDevVersion").filter((t) => !t.key.includes("RawDevSubIFD"));
+      const ours = [...block.values()].filter((e) => e.tag !== 0x8000);
+      if (entryNumber(block.get(0x0001)) === 1) {
+        expect(expected.length, "exiftool RawDevelopment2 tags").toBeGreaterThan(40);
+      }
+      expect(ours.map((e) => hex(e.tag)).sort()).toEqual(expected.map((t) => hex(t.id)).sort());
+      for (const t of expected) {
+        expectSameValue(block.get(t.id)!, t.val, `RawDevelopment2 ${hex(t.id)}`);
+      }
     });
 
     it.skipIf(!hasEquipment)("Equipment text tags match", () => {

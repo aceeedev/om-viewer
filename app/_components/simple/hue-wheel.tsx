@@ -3,6 +3,7 @@ import type { HueSaturation } from "@/lib/recipe";
 import * as fmt from "../format";
 import { HUE_SWATCHES } from "../sections";
 import { SCREEN } from "./panel-column";
+import { UnverifiedMark } from "./panel-row";
 import { CENTER_GRAY, colorWheelFill } from "./wheel-fill";
 import { WHEEL, hueAngle, levelRadius, outlineSide, points, polar } from "./wheel-geometry";
 
@@ -32,7 +33,10 @@ export function HueWheel({ hues }: { hues: HueSaturation[] }) {
 
   return (
     <div>
-      <h3 className="sr-only">Color Profile Control</h3>
+      <h3 className="sr-only">
+        Color Profile Control
+        {hues[0].unverified && <UnverifiedMark />}
+      </h3>
       <div className={`relative ${SCREEN}`}>
         <div aria-hidden="true" style={fill} />
         <svg
@@ -53,6 +57,12 @@ export function HueWheel({ hues }: { hues: HueSaturation[] }) {
               );
             })}
           </defs>
+          {/* Unverified hues: the asterisk the footnote under the panels explains. */}
+          {hues[0].unverified && (
+            <text x={16} y={26} className="screen-svg-text-17 fill-amber-400" fontWeight={600}>
+              *
+            </text>
+          )}
           <g transform={`translate(${c} ${c})`}>
             {/* Dim the wheel outside the hues' shape and light it inside. */}
             <path d={`M${outline}Z M${shape}Z`} fill="black" fillOpacity={0.5} fillRule="evenodd" />

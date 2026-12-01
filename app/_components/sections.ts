@@ -16,13 +16,19 @@ import {
 } from "@/lib/recipe";
 import * as fmt from "./format";
 
+/**
+ * The page's note for a setting that hasn't been confirmed. Why each one is unconfirmed is in a
+ * comment where it's marked, not on the page.
+ */
+export const UNVERIFIED = "Read from the photo, but not confirmed yet";
+
 export interface Row {
   label: string;
   value: string;
   /** The camera's range for this setting, e.g. "−5 to +5". */
   range?: string;
-  /** Why this value's meaning is uncertain; shown under it. */
-  unverified?: string;
+  /** Set when this value hasn't been confirmed; UNVERIFIED is shown under it. */
+  unverified?: boolean;
   /** CSS color for a small swatch next to the label (Color Profile hues). */
   swatch?: string;
 }
@@ -157,6 +163,7 @@ export function profileSections(profile: Profile): Section[] {
               label: h.hue,
               value: fmt.rangedValue(h.value, h.min),
               range: fmt.rangeText(h.min, h.max),
+              unverified: h.unverified,
               swatch: HUE_SWATCHES[h.hue],
             })),
             ranged("Shading", profile.shading),
@@ -318,11 +325,14 @@ export function fullSections(recipe: Recipe): Section[] {
 }
 
 /**
- * For a photo edited in other software, which the recipe doesn't show: "Edited in OM Workspace
- * 2.4.1W. The recipe shows the camera's settings, not these edits."
+ * For a photo edited in other software, which settings the recipe shows: "Edited in OM Workspace
+ * 2.4.1W. The recipe shows the camera's settings, not these edits." Where OM Workspace recorded
+ * the settings it developed the raw file with, the Edited / As shot switch says which are showing,
+ * so the note only names the software.
  */
 export function editedNote(recipe: Recipe): string | undefined {
   if (!recipe.editedIn) return undefined;
+  if (recipe.developed) return `Edited in ${recipe.editedIn}.`;
   return `Edited in ${recipe.editedIn}. The recipe shows the camera's settings, not these edits.`;
 }
 

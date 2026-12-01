@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { entryNumbers, entryText, parseJpeg, readPhotoMetadata, type PhotoMetadata } from "@/lib/exif";
-import { buildOmJpeg } from "./helpers/build-jpeg";
+import { ascii, buildOmJpeg, type Field } from "./helpers/build-jpeg";
 
 function parseOk(bytes: Uint8Array): PhotoMetadata {
   const result = parseJpeg(bytes);
@@ -65,6 +65,25 @@ describe("synthetic OM System / Olympus JPEGs", () => {
     const metadata = parseOk(buildOmJpeg({ header: "OLYMP", le, makerNoteLe: !le, subIfdAs: "embedded" }));
     expect(metadata.makerNote.littleEndian).toBe(!le);
     expectSampleSettings(metadata);
+  });
+
+  it("reads the RawDevelopment2 block of an OM Workspace export", () => {
+    // From a PEN raw file developed in Color Profile 1 (issue #53).
+    const rawDevelopment2: Field[] = [
+      { tag: 0x0000, type: "undefined", value: ascii("0110") },
+      { tag: 0x0001, type: "u16", value: [1] },
+      { tag: 0x010c, type: "u16", value: [9] },
+      { tag: 0x0127, type: "s16", value: [-7, 7, 1, 2, -3, 2, 0, -1, 5, 2, 2, 2, 2, 1] },
+    ];
+    const block = parseOk(buildOmJpeg({ rawDevelopment2 })).makerNote.rawDevelopment2;
+    expect(entryText(block?.get(0x0000))).toBe("0110");
+    expect(entryNumbers(block?.get(0x0001))).toEqual([1]);
+    expect(entryNumbers(block?.get(0x010c))).toEqual([9]);
+    expect(entryNumbers(block?.get(0x0127))).toEqual([-7, 7, 1, 2, -3, 2, 0, -1, 5, 2, 2, 2, 2, 1]);
+  });
+
+  it("leaves RawDevelopment2 out when the maker note has none, as in camera JPEGs", () => {
+    expect(parseOk(buildOmJpeg()).makerNote.rawDevelopment2).toBeUndefined();
   });
 
   it("reads the standard EXIF basics", () => {

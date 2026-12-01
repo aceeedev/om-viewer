@@ -201,7 +201,7 @@ export function buildJpeg(tiff: Uint8Array | null, options: { fillerBytes?: numb
   return Uint8Array.from(out);
 }
 
-const ascii = (s: string) => Uint8Array.from([...s].map((c) => c.charCodeAt(0)));
+export const ascii = (s: string) => Uint8Array.from([...s].map((c) => c.charCodeAt(0)));
 
 /** Representative CameraSettings for a Color Profile 1 shot (values taken from a real PEN). */
 export const sampleCameraSettings: Field[] = [
@@ -228,6 +228,43 @@ export const sampleCameraSettings: Field[] = [
   { tag: 0x053b, type: "s16", value: [1] },
 ];
 
+/** RawDevelopment2's picture mode (0x010c). */
+export const developedMode = (id: number): Field => ({ tag: 0x010c, type: "u16", value: [id] });
+
+const noHues = [0, 0, ...Array<number>(12).fill(0)];
+
+/**
+ * A RawDevelopment2 block as OM Workspace 2.5W wrote it for a PEN raw file with only the exposure
+ * changed: Natural, Auto white balance with the camera's fine-tune, Highlight & Shadow +4/−4
+ * (issue #53). Its tags with nothing in them are left out.
+ */
+export const sampleRawDevelopment2: Field[] = [
+  { tag: 0x0001, type: "u16", value: [1] },
+  { tag: 0x0101, type: "u16", value: [3] },
+  { tag: 0x0102, type: "u16", value: [0] },
+  { tag: 0x0103, type: "s16", value: [1, 1] },
+  { tag: 0x0105, type: "s16", value: [-2, -2, 2] },
+  { tag: 0x0106, type: "s16", value: [-2, -2, 2] },
+  { tag: 0x0107, type: "s16", value: [0, -2, 2] },
+  { tag: 0x0109, type: "u16", value: [0] },
+  { tag: 0x010a, type: "u16", value: [2] },
+  developedMode(2),
+  { tag: 0x0121, type: "u16", value: [0, 0, 0, 0] },
+  { tag: 0x0123, type: "u16", value: [0] },
+  { tag: 0x0125, type: "s16", value: [0, 0, 0, 0, 0, 0] },
+  { tag: 0x0126, type: "s16", value: [-31999, 4, -14, 14, -31998, -4, -14, 14, -31997, 0, -14, 14] },
+  { tag: 0x0127, type: "s16", value: noHues },
+  { tag: 0x0128, type: "s16", value: [0, 0, 0, 0, 0, 0] },
+  { tag: 0x012c, type: "s16", value: noHues },
+  { tag: 0x012d, type: "s16", value: noHues },
+];
+
+/** `base` with some tags replaced or added. */
+export function withFields(base: Field[], overrides: Field[]): Field[] {
+  const replaced = new Set(overrides.map((f) => f.tag));
+  return [...base.filter((f) => !replaced.has(f.tag)), ...overrides];
+}
+
 export const sampleEquipment: Field[] = [
   { tag: 0x0000, type: "undefined", value: ascii("0100") },
   { tag: 0x0100, type: "ascii", value: "S0131" },
@@ -243,6 +280,8 @@ export interface OmJpegOptions {
   cameraSettings?: Field[];
   /** A RawDevelopment block (0x2030) to add to the maker note; none by default. */
   rawDevelopment?: Field[];
+  /** A RawDevelopment2 block (0x2031), as OM Workspace exports have; none by default. */
+  rawDevelopment2?: Field[];
   /** IFD0's Model, "PEN" by default. */
   model?: string;
   /** IFD0's Software, the PEN's firmware "Version 1.0" by default. */
@@ -265,6 +304,9 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
         { tag: 0x2020, type: "ifd", as: subIfdAs, value: options.cameraSettings ?? sampleCameraSettings },
         ...(options.rawDevelopment
           ? [{ tag: 0x2030, type: "ifd", as: subIfdAs, value: options.rawDevelopment } satisfies Field]
+          : []),
+        ...(options.rawDevelopment2
+          ? [{ tag: 0x2031, type: "ifd", as: subIfdAs, value: options.rawDevelopment2 } satisfies Field]
           : []),
       ],
       options.makerNoteLe ?? le,

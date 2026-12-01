@@ -11,6 +11,7 @@ import { loadPhotoFile, loadPhotoUrl, type LoadResult } from "./load-photo";
 import { SampleCredit, SampleSourceNote, TrySampleButton } from "./samples";
 import { editedNote, exposureSummary } from "./sections";
 import { SimpleView } from "./simple-view";
+import { FOCUS_RING } from "./text-link";
 
 /** Where a photo came from, besides a file: a pasted link (shown again in the link field) or a sample. */
 interface Origin {
@@ -27,12 +28,25 @@ type ViewerState =
 type View = "simple" | "full";
 
 /**
+ * For a photo OM Workspace developed: the settings it developed the raw file with, which are what
+ * the photo looks like, or the camera's.
+ */
+export type Settings = "developed" | "camera";
+
+/** The recipe with the developed settings in place of the camera's, if those are the ones to show. */
+export function recipeToShow(recipe: Recipe, settings: Settings): Recipe {
+  return settings === "developed" && recipe.developed ? { ...recipe, ...recipe.developed } : recipe;
+}
+
+/**
  * Open a photo and show its recipe. Everything happens in the browser: a file is read with the
  * File API, a pasted link is downloaded by the browser itself, and the photo is never sent anywhere.
  */
 export function RecipeViewer() {
   const [state, setState] = useState<ViewerState>({ status: "idle" });
   const [view, setView] = useState<View>("simple");
+  /** Back to the developed settings with each photo opened, as they're what it looks like. */
+  const [settings, setSettings] = useState<Settings>("developed");
   const [dragging, setDragging] = useState(false);
   /** The photo being opened. Aborted when another one replaces it, so stale results are dropped. */
   const inFlight = useRef<AbortController | null>(null);
@@ -64,6 +78,7 @@ export function RecipeViewer() {
       // A newer photo was opened meanwhile, or the viewer unmounted. Dropped, and not counted.
       if (controller.signal.aborted) return;
       track(photoOpenEvent(method, result)); // only how it was opened, and why it failed
+      if (result.ok) setSettings("developed");
       setState(
         result.ok
           ? {
@@ -211,12 +226,19 @@ export function RecipeViewer() {
     .filter(Boolean)
     .join(" · ");
   const summary = exposureSummary(recipe);
+  const shown = recipeToShow(recipe, settings);
+  const showingDeveloped = shown !== recipe;
   const edited = editedNote(recipe);
 
   const selectView = (next: View) => {
     if (next === view) return; // the view that's already showing: not a switch
     setView(next);
     track({ name: "view_switch", params: { view: next } });
+  };
+  const selectSettings = (next: Settings) => {
+    if (next === settings) return;
+    setSettings(next);
+    track({ name: "settings_switch", params: { settings: next } });
   };
 
   return (
@@ -251,16 +273,22 @@ export function RecipeViewer() {
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
-          <div role="group" aria-label="View" className="flex gap-8 border-b border-zinc-200">
-            <ViewButton current={view} value="simple" onSelect={selectView}>
-              Simple
-            </ViewButton>
-            <ViewButton current={view} value="full" onSelect={selectView}>
-              Full details
-            </ViewButton>
+          {/* The view tabs, with the settings switch at the row's right end. Where both don't fit
+              (a narrow phone), wrap-reverse moves the switch to its own line above the tabs. It
+              also makes items-start the bottom edge, so the tabs sit on the row's line. */}
+          <div className="flex flex-wrap-reverse items-start justify-between gap-x-6 gap-y-2 border-b border-zinc-200">
+            <div role="group" aria-label="View" className="flex gap-8">
+              <ViewButton current={view} value="simple" onSelect={selectView}>
+                Simple
+              </ViewButton>
+              <ViewButton current={view} value="full" onSelect={selectView}>
+                Full details
+              </ViewButton>
+            </div>
+            {recipe.developed && <SettingsSwitch current={settings} onSelect={selectSettings} />}
           </div>
 
-          {view === "simple" ? <SimpleView recipe={recipe} /> : <FullView recipe={recipe} />}
+          {view === "simple" ? <SimpleView recipe={shown} /> : <FullView recipe={shown} developed={showingDeveloped} />}
         </div>
       </div>
     </>
@@ -285,6 +313,39 @@ export function LoadError({ fileName, message, phoneMessage }: { fileName: strin
         message
       )}
     </p>
+  );
+}
+
+/**
+ * Switches an OM Workspace export's recipe between the settings it was developed with ("Edited")
+ * and the camera's ("As shot"). It sits on the view tabs' row, in a light gray track so the tabs
+ * stay the row's strongest controls. Both options are bold, so switching doesn't change its width.
+ * The bottom margin lines its text up with the tabs'.
+ */
+export function SettingsSwitch({ current, onSelect }: { current: Settings; onSelect: (settings: Settings) => void }) {
+  const option = (value: Settings, label: string) => {
+    const active = current === value;
+    return (
+      <button
+        type="button"
+        aria-pressed={active}
+        onClick={() => onSelect(value)}
+        className={
+          `rounded-md px-3.5 py-1 font-bold whitespace-nowrap transition-colors ${FOCUS_RING} ` +
+          (active
+            ? "bg-white text-black shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_1px_rgb(0_0_0/0.06)]"
+            : "text-zinc-600 hover:text-black")
+        }
+      >
+        {label}
+      </button>
+    );
+  };
+  return (
+    <div role="group" aria-label="Settings" className="mb-2 flex gap-0.5 rounded-lg bg-zinc-100 p-[3px] text-sm">
+      {option("developed", "Edited")}
+      {option("camera", "As shot")}
+    </div>
   );
 }
 

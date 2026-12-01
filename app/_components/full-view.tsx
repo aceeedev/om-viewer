@@ -2,20 +2,23 @@ import type { RawSetting, Recipe } from "@/lib/recipe";
 import { fullSections } from "./sections";
 import { CARD, SECTION_TITLE, SettingsTable } from "./settings-table";
 
-/** Every decoded setting, plus the raw maker-note values. */
-export function FullView({ recipe }: { recipe: Recipe }) {
+/**
+ * Every decoded setting, plus the raw maker-note values. `developed` when the recipe is the one
+ * OM Workspace developed the raw file with, whose values come from another maker-note block.
+ */
+export function FullView({ recipe, developed = false }: { recipe: Recipe; developed?: boolean }) {
   return (
     <div className="flex flex-col gap-8">
       {fullSections(recipe).map((section, i) => (
         <SettingsTable key={`${i}-${section.title}`} section={section} />
       ))}
-      <RawTable raw={recipe.raw} />
+      <RawTable raw={recipe.raw} block={developed ? "OM Workspace's RawDevelopment2" : "the camera's CameraSettings"} />
     </div>
   );
 }
 
 /** The raw maker-note values, in a card that opens and closes; closed to start with. */
-function RawTable({ raw }: { raw: RawSetting[] }) {
+function RawTable({ raw, block }: { raw: RawSetting[]; block: string }) {
   const cell = "py-1.5 pr-3 first:pl-4 last:pr-4";
   return (
     <section className="flex flex-col gap-3">
@@ -40,9 +43,8 @@ function RawTable({ raw }: { raw: RawSetting[] }) {
           </svg>
         </summary>
         <div className="border-t border-zinc-200">
-          <p className="px-4 py-3 text-xs text-zinc-500">
-            Every entry in the camera&apos;s CameraSettings maker-note block, as stored. Names follow ExifTool.
-          </p>
+          {/* The names are ExifTool's (lib/recipe/tags.ts), so the values can be checked against it. */}
+          <p className="px-4 py-3 text-xs text-zinc-500">Every entry in {block} maker-note block, as stored.</p>
           {/* Long names can make the table scroll sideways on a phone. Focusable so a keyboard can
               scroll it too: some browsers (Safari) don't make scrolling boxes focusable on their own. */}
           <div

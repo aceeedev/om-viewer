@@ -330,3 +330,71 @@ export const TONE_LEVEL_TYPES: Record<number, "highlights" | "shadows" | "midton
   [-31998]: "shadows",
   [-31997]: "midtones",
 };
+
+/**
+ * RawDevelopment2 (0x2031) tag IDs: the settings OM Workspace developed a raw file with. ExifTool
+ * names some; the rest were worked out from PEN exports with one setting changed in each, and are
+ * named for what they hold (issue #53).
+ */
+export const RawDevelopment2Tag = {
+  /** 1 when the block holds the settings, 0 when it doesn't (an export saved without its edits). */
+  HasSettings: 0x0001,
+  WhiteBalance: 0x0101,
+  /** Kelvin, with WhiteBalance 1. */
+  WhiteBalanceValue: 0x0102,
+  WBFineAdjustment: 0x0103,
+  ContrastValue: 0x0105,
+  SharpnessValue: 0x0106,
+  SaturationEmphasis: 0x0107,
+  ColorSpace: 0x0109,
+  NoiseReduction: 0x010a,
+  PictureMode: 0x010c,
+  BWFilter: 0x0110,
+  PictureTone: 0x0111,
+  ArtFilter: 0x0121,
+  /** A WhiteBalance2 ID, with WhiteBalance 3. */
+  WhiteBalancePreset: 0x0123,
+  ColorCreatorEffect: 0x0125,
+  ToneLevel: 0x0126,
+  ColorProfile1Settings: 0x0127,
+  MonochromeProfileSettings: 0x0128,
+  /** Inferred: the same layout as ColorProfile1Settings, set alongside it. */
+  ColorProfile2Settings: 0x012c,
+  ColorProfile3Settings: 0x012d,
+} as const;
+
+/** RawDevelopment2's white balance kinds (0x0101): ExifTool's labels, and 3 for a preset. */
+export const RAW_DEV_WHITE_BALANCE: Record<number, string> = {
+  1: "Color Temperature",
+  2: "Gray Point",
+  3: "Preset",
+};
+
+/** ExifTool's names for RawDevelopment2 tags, for the raw maker-note table. */
+export const RAW_DEVELOPMENT2_TAG_NAMES: Record<number, string> = {
+  0x0000: "RawDevVersion",
+  0x0100: "RawDevExposureBiasValue",
+  0x0101: "RawDevWhiteBalance",
+  0x0102: "RawDevWhiteBalanceValue",
+  0x0103: "RawDevWBFineAdjustment",
+  0x0104: "RawDevGrayPoint",
+  0x0105: "RawDevContrastValue",
+  0x0106: "RawDevSharpnessValue",
+  0x0107: "RawDevSaturationEmphasis",
+  0x0108: "RawDevMemoryColorEmphasis",
+  0x0109: "RawDevColorSpace",
+  0x010a: "RawDevNoiseReduction",
+  0x010b: "RawDevEngine",
+  0x010c: "RawDevPictureMode",
+  0x010d: "RawDevPMSaturation",
+  0x010e: "RawDevPMContrast",
+  0x010f: "RawDevPMSharpness",
+  0x0110: "RawDevPM_BWFilter",
+  0x0111: "RawDevPMPictureTone",
+  0x0112: "RawDevGradation",
+  0x0113: "RawDevSaturation3",
+  0x0119: "RawDevAutoGradation",
+  0x0120: "RawDevPMNoiseFilter",
+  0x0121: "RawDevArtFilter",
+  0x8000: "RawDevSubIFD",
+};

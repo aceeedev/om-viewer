@@ -17,24 +17,23 @@ import {
   type StandardProfile,
 } from "@/lib/recipe";
 import { pictureModeRecorded } from "../sections";
-import { PanelRow, type UnverifiedNote } from "./panel-row";
+import { PanelRow } from "./panel-row";
 import { ExposureCompSlider, SettingSlider } from "./slider";
 import { MONOTONE_FILTERS, SwatchRow, TextRow, TONING } from "./swatch-row";
 import { ToneCurvePanel } from "./tone-curve-panel";
-import { WhiteBalanceAndSliders } from "./white-balance-panel";
+import { WhiteBalanceAndSliders, fineTuneUnverified } from "./white-balance-panel";
 
-const AUTO_OVERRIDE =
-  'the camera flagged it "Auto-Override" (as ExifTool names it); what that changes hasn\'t been confirmed.';
-
-/** Gradation, marked unverified when the camera flagged it as auto-overridden. */
+/**
+ * Gradation, marked unverified when the camera flagged it "Auto-Override" (as ExifTool names it):
+ * what that changes hasn't been confirmed.
+ */
 function gradationSetting(gradation: Gradation | undefined): LabeledRange | undefined {
   if (gradation?.selection !== "Auto-Override") return gradation;
-  return { ...gradation, unverified: AUTO_OVERRIDE };
+  return { ...gradation, unverified: true };
 }
 
-function gradationNotes(gradation: Gradation | undefined): UnverifiedNote[] {
-  const g = gradationSetting(gradation);
-  return g?.unverified ? [{ label: "Gradation", why: g.unverified }] : [];
+function gradationUnverified(gradation: Gradation | undefined): boolean {
+  return Boolean(gradationSetting(gradation)?.unverified);
 }
 
 /**
@@ -60,7 +59,7 @@ function NamedStepSlider({
 /** i-Enhance, Vivid, Natural, Muted, Portrait, e-Portrait and Underwater. */
 export function StandardPanel({ profile, recipe }: { profile: StandardProfile; recipe: Recipe }) {
   return (
-    <PanelRow notes={gradationNotes(profile.gradation)}>
+    <PanelRow unverified={gradationUnverified(profile.gradation) || fineTuneUnverified(recipe.whiteBalance)}>
       <ToneCurvePanel tone={recipe.tone} />
       <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
         <NamedStepSlider label="Effect" setting={profile.effect} names={PICTURE_MODE_EFFECTS} />
@@ -79,7 +78,7 @@ export function MonotonePanel({ profile, recipe }: { profile: MonotoneProfile; r
   // ID 0 is ExifTool's "n/a": the shot didn't record that setting.
   const { bwFilter, pictureTone } = profile;
   return (
-    <PanelRow notes={gradationNotes(profile.gradation)}>
+    <PanelRow unverified={gradationUnverified(profile.gradation) || fineTuneUnverified(recipe.whiteBalance)}>
       <ToneCurvePanel tone={recipe.tone} />
       <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
         {bwFilter && bwFilter.id !== 0 && <SwatchRow label="Color Filter" choice={bwFilter} swatches={MONOTONE_FILTERS} />}
@@ -100,7 +99,7 @@ export function MonotonePanel({ profile, recipe }: { profile: MonotoneProfile; r
 export function PictureSettingsPanel({ profile, recipe }: { profile: PictureSettingsProfile; recipe: Recipe }) {
   const { saturation, modifiedSaturation } = profile;
   return (
-    <PanelRow notes={gradationNotes(profile.gradation)}>
+    <PanelRow unverified={gradationUnverified(profile.gradation) || fineTuneUnverified(recipe.whiteBalance)}>
       <ToneCurvePanel tone={recipe.tone} />
       <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
         {saturation && "label" in saturation ? (
@@ -122,7 +121,7 @@ export function PictureSettingsPanel({ profile, recipe }: { profile: PictureSett
 export function ArtPanel({ profile, recipe }: { profile: ArtProfile; recipe: Recipe }) {
   const { filter, effect } = profile;
   return (
-    <PanelRow>
+    <PanelRow unverified={fineTuneUnverified(recipe.whiteBalance)}>
       <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
         {filter && <TextRow label="Art Filter" value={filter.label} />}
         {/* The camera shows no effect as "Off". */}
@@ -147,7 +146,7 @@ export function UnknownModePanel({ recipe }: { recipe: Recipe }) {
           ? `This picture mode isn't recognized yet (ID ${mode.id}).${more}`
           : `This camera doesn't record a picture mode.${more}`}
       </p>
-      <PanelRow>
+      <PanelRow unverified={fineTuneUnverified(recipe.whiteBalance)}>
         <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
           <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
         </WhiteBalanceAndSliders>

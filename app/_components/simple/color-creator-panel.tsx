@@ -1,11 +1,11 @@
 import type { ColorCreatorProfile, Ranged, Recipe } from "@/lib/recipe";
 import * as fmt from "../format";
-import { HUE_STEPS_UNVERIFIED, PALETTE, hueStepColor } from "./color-creator";
+import { PALETTE, hueStepColor } from "./color-creator";
 import { PanelColumn, SCREEN } from "./panel-column";
 import { PanelRow, UnverifiedMark } from "./panel-row";
 import { ExposureCompSlider, SettingSlider } from "./slider";
 import { ToneCurvePanel } from "./tone-curve-panel";
-import { WhiteBalanceAndSliders } from "./white-balance-panel";
+import { WhiteBalanceAndSliders, fineTuneUnverified } from "./white-balance-panel";
 import { CENTER_GRAY, colorWheelFill } from "./wheel-fill";
 import { WHEEL, hueAngle, levelRadius, outlineSide, points, polar } from "./wheel-geometry";
 
@@ -13,9 +13,11 @@ import { WHEEL, hueAngle, levelRadius, outlineSide, points, polar } from "./whee
  * Color Creator: the hue ring, the tone curve, the white balance screen, then the mode's sliders.
  */
 export function ColorCreatorPanel({ profile, recipe }: { profile: ColorCreatorProfile; recipe: Recipe }) {
+  // The ring's hue is always marked: which color each step is hasn't been confirmed (see
+  // color-creator.ts).
   const hue = steps(profile.color) ? profile.color : undefined;
   return (
-    <PanelRow notes={hue ? [{ label: "Hue", why: HUE_STEPS_UNVERIFIED }] : []}>
+    <PanelRow unverified={Boolean(hue) || fineTuneUnverified(recipe.whiteBalance)}>
       {hue && <ColorCreatorWheel hue={hue} saturation={profile.strength} />}
       <ToneCurvePanel tone={recipe.tone} />
       <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
