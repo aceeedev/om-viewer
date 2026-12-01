@@ -91,6 +91,9 @@ function expectedKind(label: string, artFilter: string | undefined): Profile["ki
 describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
   // Printed values (no -n), with tag IDs (-D) and group-1 prefixes.
   const exiftool = runExiftool(["-a", "-u", "-D", "-G1", "-MakerNotes:all"]);
+  /** RawDevelopment2's 0x0001, which ExifTool doesn't name: 1 when it holds OM Workspace's settings. */
+  const developedFlag = (file: string) =>
+    Number((exiftool.get(file)!["Olympus:Olympus_RawDevelopment2_0x0001"] as ExiftoolTag | undefined)?.val);
 
   describe.each(sampleFiles)("%s", (file) => {
     let recipe: Recipe;
@@ -258,12 +261,17 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     });
 
     it("names the software the photo was edited in", () => {
-      // OM Workspace marks the exports it edits (issue #52); other editors leave the camera's status.
+      // OM Workspace marks the exports it edits, though not always, and flags the settings it
+      // developed them with (issues #52 and #53); other editors leave the camera's status.
       const status = (exiftool.get(file)!["Olympus:RawDevEditStatus"] as ExiftoolTag | undefined)?.val;
       const editor = software !== undefined && EDITORS.test(software);
       const omWorkspace = software?.startsWith("OM Workspace ") ?? false;
-      const edited = editor && (!omWorkspace || String(status).startsWith("Edited"));
+      const edited = editor && (!omWorkspace || String(status).startsWith("Edited") || developedFlag(file) === 1);
       expect(recipe.editedIn).toBe(edited ? software : undefined);
+    });
+
+    it("has developed settings only where OM Workspace flags that it recorded them", () => {
+      expect(recipe.developed !== undefined).toBe(developedFlag(file) === 1);
     });
 
     it("raw table names agree with exiftool", () => {

@@ -608,6 +608,8 @@ describe("editedNote", () => {
     for (const name of readdirSync(PUBLIC_SAMPLES_DIR)) {
       const recipe = publicSampleRecipe(name);
       expect(editedNote(recipe), name).toBeUndefined();
+      // OM Workspace didn't record developed settings in _15 to _17 either.
+      expect(recipe.developed, name).toBeUndefined();
     }
     expect(publicSampleRecipe("OM_recipe_sample_16.jpg").camera.software).toBe("OM Workspace 2.4M");
   });

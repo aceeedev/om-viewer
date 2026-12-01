@@ -23,6 +23,40 @@ function recipeFor(cameraSettings: Field[], options: OmJpegOptions = {}): Recipe
 
 const mode = (id: number): Field => ({ tag: 0x0520, type: "u16", value: [id, 2] });
 
+/** RawDevelopment2's picture mode (0x010c). */
+const developedMode = (id: number): Field => ({ tag: 0x010c, type: "u16", value: [id] });
+
+const noHues = [0, 0, ...Array<number>(12).fill(0)];
+
+/**
+ * A RawDevelopment2 block as OM Workspace 2.5W wrote it for a PEN raw file with only the exposure
+ * changed (issue #53), with some tags replaced or added.
+ */
+function developedBlock(overrides: Field[] = []): Field[] {
+  const asShot: Field[] = [
+    { tag: 0x0001, type: "u16", value: [1] },
+    { tag: 0x0101, type: "u16", value: [3] },
+    { tag: 0x0102, type: "u16", value: [0] },
+    { tag: 0x0103, type: "s16", value: [1, 1] },
+    { tag: 0x0105, type: "s16", value: [-2, -2, 2] },
+    { tag: 0x0106, type: "s16", value: [-2, -2, 2] },
+    { tag: 0x0107, type: "s16", value: [0, -2, 2] },
+    { tag: 0x0109, type: "u16", value: [0] },
+    { tag: 0x010a, type: "u16", value: [2] },
+    developedMode(2),
+    { tag: 0x0121, type: "u16", value: [0, 0, 0, 0] },
+    { tag: 0x0123, type: "u16", value: [0] },
+    { tag: 0x0125, type: "s16", value: [0, 0, 0, 0, 0, 0] },
+    { tag: 0x0126, type: "s16", value: [-31999, 4, -14, 14, -31998, -4, -14, 14, -31997, 0, -14, 14] },
+    { tag: 0x0127, type: "s16", value: noHues },
+    { tag: 0x0128, type: "s16", value: [0, 0, 0, 0, 0, 0] },
+    { tag: 0x012c, type: "s16", value: noHues },
+    { tag: 0x012d, type: "s16", value: noHues },
+  ];
+  const replaced = new Set(overrides.map((f) => f.tag));
+  return [...asShot.filter((f) => !replaced.has(f.tag)), ...overrides];
+}
+
 describe("buildRecipe on synthetic maker notes", () => {
   it("decodes a Color Profile with all 12 hues and shading", () => {
     const recipe = recipeFor(withSettings([mode(11)]));
@@ -313,9 +347,11 @@ describe("buildRecipe on synthetic maker notes", () => {
       expect(editedIn({ software: "OM Workspace 2.5W", rawDevelopment: rawDevelopment(1) })).toBe("OM Workspace 2.5W");
     });
 
-    it("not for an OM Workspace export marked Original, or with no RawDevelopment block", () => {
+    it("not for an OM Workspace export marked Original, or with no RawDevelopment block or status", () => {
       expect(editedIn({ software: "OM Workspace 2.4M", rawDevelopment: rawDevelopment(0) })).toBeUndefined();
       expect(editedIn({ software: "OM Workspace 2.4M" })).toBeUndefined();
+      const noStatus: Field[] = [{ tag: 0x0100, type: "rational", value: [[0, 1]] }];
+      expect(editedIn({ software: "OM Workspace 2.4M", rawDevelopment: noStatus })).toBeUndefined();
     });
 
     it("for another editor, which leaves the camera's Original", () => {
@@ -328,6 +364,160 @@ describe("buildRecipe on synthetic maker notes", () => {
       expect(editedIn({ rawDevelopment: rawDevelopment(0) })).toBeUndefined();
       expect(editedIn({ rawDevelopment: rawDevelopment(1) })).toBeUndefined();
       expect(editedIn({})).toBeUndefined();
+    });
+
+    it("for an OM Workspace export marked Original that records developed settings, as 2.3M wrote one", () => {
+      const options = { software: "OM Workspace 2.3M", rawDevelopment: rawDevelopment(0) };
+      expect(editedIn({ ...options, rawDevelopment2: developedBlock() })).toBe("OM Workspace 2.3M");
+      expect(editedIn({ ...options, rawDevelopment2: [{ tag: 0x0001, type: "u16", value: [0] }] })).toBeUndefined();
+    });
+  });
+
+  describe("reads the settings OM Workspace developed a raw file with", () => {
+    const developed = (overrides: Field[] = []) =>
+      recipeFor(sampleCameraSettings, { software: "OM Workspace 2.5W", rawDevelopment2: developedBlock(overrides) })
+        .developed;
+    const profileOf = (overrides: Field[]) => developed(overrides)?.profile;
+
+    it("not when the block says it holds none, as in an export saved without its edits", () => {
+      const rawDevelopment2: Field[] = [{ tag: 0x0001, type: "u16", value: [0] }];
+      expect(recipeFor(sampleCameraSettings, { software: "OM Workspace 2.5W", rawDevelopment2 }).developed).toBeUndefined();
+      expect(recipeFor(sampleCameraSettings, { software: "OM Workspace 2.4M" }).developed).toBeUndefined();
+      expect(recipeFor(sampleCameraSettings).developed).toBeUndefined();
+    });
+
+    it("and leaves the camera's settings as the recipe", () => {
+      const recipe = recipeFor(sampleCameraSettings, { rawDevelopment2: developedBlock([developedMode(1)]) });
+      expect(recipe.profile.mode.label).toBe("Color Profile 1");
+      expect(recipe.developed?.profile.mode.label).toBe("Vivid");
+    });
+
+    it("in a standard picture mode, with its saturation, contrast and sharpness", () => {
+      const profile = profileOf([
+        developedMode(1),
+        { tag: 0x0105, type: "s16", value: [2, -2, 2] },
+        { tag: 0x0106, type: "s16", value: [-1, -2, 2] },
+        { tag: 0x0107, type: "s16", value: [1, -2, 2] },
+      ]);
+      expect(profile).toEqual({
+        kind: "standard",
+        mode: { id: 1, label: "Vivid" },
+        saturation: { value: 1, min: -2, max: 2 },
+        contrast: { value: 2, min: -2, max: 2 },
+        sharpness: { value: -1, min: -2, max: 2 },
+        gradation: undefined,
+        effect: undefined,
+      });
+    });
+
+    it("in Color Profile 1, with OM Workspace's ±7 hues and no shading", () => {
+      const profile = profileOf([
+        developedMode(9),
+        { tag: 0x0127, type: "s16", value: [-7, 7, 1, 2, -3, 2, 0, -1, 5, 2, 2, 2, 2, 1] },
+      ]);
+      if (profile?.kind !== "colorProfile") throw new Error(`wrong kind: ${profile?.kind}`);
+      expect(profile.mode).toEqual({ id: 9, label: "Color Profile 1", slot: 1 });
+      expect(profile.hues.map((h) => h.value)).toEqual([1, 2, -3, 2, 0, -1, 5, 2, 2, 2, 2, 1]);
+      expect(profile.hues[0]).toEqual({ hue: "Yellow", value: 1, min: -7, max: 7 });
+      expect(profile.shading).toBeUndefined();
+    });
+
+    it("in Color Profiles 2 and 3, from their own tags, marked as inferred", () => {
+      const hues = (tag: number, first: number): Field => ({ tag, type: "s16", value: [-7, 7, first, ...Array(11).fill(0)] });
+      for (const [id, tag] of [
+        [10, 0x012c],
+        [11, 0x012d],
+      ]) {
+        const profile = profileOf([developedMode(id), hues(0x0127, 7), hues(tag, -4)]);
+        if (profile?.kind !== "colorProfile") throw new Error(`wrong kind: ${profile?.kind}`);
+        expect(profile.hues[0]).toMatchObject({ hue: "Yellow", value: -4, min: -7, max: 7 });
+        expect(profile.hues[0].unverified).toMatch(/inferred/);
+      }
+    });
+
+    it("in a Monochrome Profile, with its filter but not the settings it isn't known to store", () => {
+      const profile = profileOf([developedMode(12), { tag: 0x0128, type: "s16", value: [5, 0, 8, 3, 0, 3] }]);
+      expect(profile).toEqual({
+        kind: "monochromeProfile",
+        mode: { id: 12, label: "Monochrome Profile 1", slot: 1 },
+        contrast: { value: -2, min: -2, max: 2 },
+        sharpness: { value: -2, min: -2, max: 2 },
+        filter: { id: 5, label: "Blue Filter" },
+        filterStrength: { value: 3, min: 0, max: 3 },
+        filmGrain: undefined,
+        shading: undefined,
+        toning: undefined,
+      });
+    });
+
+    it("in Color Creator", () => {
+      const profile = profileOf([developedMode(7), { tag: 0x0125, type: "s16", value: [8, 0, 29, 2, -4, 3] }]);
+      expect(profile).toMatchObject({
+        kind: "colorCreator",
+        color: { value: 8, min: 0, max: 29 },
+        strength: { value: 2, min: -4, max: 3 },
+      });
+    });
+
+    it("with an art filter, as ExifTool reads it", () => {
+      const profile = profileOf([{ tag: 0x0121, type: "u16", value: [6, 0, 0, 0] }]);
+      expect(profile).toMatchObject({ kind: "art", filter: { id: 6, label: "Grainy Film" } });
+    });
+
+    it("with Highlight & Shadow on OM Workspace's ±14", () => {
+      expect(developed()?.tone).toEqual({
+        highlights: { value: 4, min: -14, max: 14 },
+        shadows: { value: -4, min: -14, max: 14 },
+        midtones: { value: 0, min: -14, max: 14 },
+      });
+    });
+
+    describe("with white balance", () => {
+      const whiteBalance = (overrides: Field[]) => developed(overrides)?.whiteBalance;
+      const preset = (id: number): Field[] => [
+        { tag: 0x0101, type: "u16", value: [3] },
+        { tag: 0x0123, type: "u16", value: [id] },
+      ];
+
+      it("as a preset, with the camera's IDs", () => {
+        expect(whiteBalance(preset(67))).toMatchObject({ mode: { id: 67, label: "Underwater" }, keepWarmColor: undefined });
+        expect(whiteBalance(preset(0))).toMatchObject({ mode: { id: 0, label: "Auto" }, keepWarmColor: true });
+        expect(whiteBalance(preset(1))).toMatchObject({ keepWarmColor: false });
+      });
+
+      it("in Kelvin", () => {
+        const wb = whiteBalance([
+          { tag: 0x0101, type: "u16", value: [1] },
+          { tag: 0x0102, type: "u16", value: [4000] },
+        ]);
+        expect(wb).toMatchObject({ mode: { id: 1, label: "Color Temperature" }, temperature: 4000 });
+      });
+
+      it("with a fine adjustment on the camera's ±7, widened past it, and marked unconfirmed", () => {
+        const fineTune = (amber: number, green: number) =>
+          whiteBalance([{ tag: 0x0103, type: "s16", value: [amber, green] }])?.fineTune;
+        expect(fineTune(1, 1)?.amber).toMatchObject({ value: 1, min: -7, max: 7 });
+        expect(fineTune(15, 15)?.green).toMatchObject({ value: 15, min: -15, max: 15 });
+        expect(fineTune(-11, -4)).toMatchObject({ amber: { value: -11, min: -11, max: 11 }, green: { value: -4 } });
+        expect(fineTune(1, 1)?.amber.unverified).toMatch(/amber/);
+      });
+    });
+
+    it("with its color space and noise reduction, as ExifTool reads them", () => {
+      const processing = developed([
+        { tag: 0x0109, type: "u16", value: [1] },
+        { tag: 0x010a, type: "u16", value: [2] },
+      ])?.processing;
+      expect(processing?.colorSpace).toEqual({ id: 1, label: "Adobe RGB" });
+      expect(processing?.noiseReduction).toEqual(["Noise Filter"]);
+      expect(processing?.gradation).toBeUndefined();
+    });
+
+    it("listing every RawDevelopment2 entry in its raw table, with ExifTool's names", () => {
+      const raw = developed()?.raw ?? [];
+      expect(raw.map((r) => r.tag)).toEqual(developedBlock().map((f) => f.tag).sort((a, b) => a - b));
+      expect(raw.find((r) => r.tag === 0x010c)).toMatchObject({ name: "RawDevPictureMode", display: "2" });
+      expect(raw.find((r) => r.tag === 0x0127)?.name).toBeUndefined();
     });
   });
 

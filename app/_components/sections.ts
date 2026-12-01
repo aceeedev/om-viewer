@@ -157,6 +157,7 @@ export function profileSections(profile: Profile): Section[] {
               label: h.hue,
               value: fmt.rangedValue(h.value, h.min),
               range: fmt.rangeText(h.min, h.max),
+              unverified: h.unverified,
               swatch: HUE_SWATCHES[h.hue],
             })),
             ranged("Shading", profile.shading),

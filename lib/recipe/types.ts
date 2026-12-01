@@ -188,7 +188,7 @@ export interface Lens {
   model?: string;
 }
 
-/** One CameraSettings maker-note entry, for the "all values" table. */
+/** One maker-note entry, for the "all values" table: CameraSettings, or RawDevelopment2 when developed. */
 export interface RawSetting {
   tag: number;
   /** e.g. "0x0539". */
@@ -214,5 +214,16 @@ export interface Recipe {
    * Set when the photo looks different from these settings: they're the camera's, not the edits.
    */
   editedIn?: string;
+  /**
+   * The settings OM Workspace developed the raw file with, when its export records them: what the
+   * photo looks like, where the rest of the recipe is the camera's.
+   */
+  developed?: DevelopedRecipe;
   raw: RawSetting[];
 }
+
+/**
+ * The parts of a recipe OM Workspace develops a raw file with, in place of the camera's (issue #53).
+ * Settings it doesn't record are left out rather than taken from the camera.
+ */
+export type DevelopedRecipe = Pick<Recipe, "profile" | "tone" | "whiteBalance" | "processing" | "raw">;

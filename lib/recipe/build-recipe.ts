@@ -19,11 +19,15 @@ import {
   PICTURE_MODE_EFFECTS,
   PICTURE_MODES,
   PICTURE_TONES,
+  RAW_DEV_WHITE_BALANCE,
+  RAW_DEVELOPMENT2_TAG_NAMES,
+  RawDevelopment2Tag as Dev,
   TONE_LEVEL_TYPES,
   WHITE_BALANCE_MODES,
 } from "./tags";
 import type {
   Choice,
+  DevelopedRecipe,
   Gradation,
   LabeledRange,
   PictureMode,
@@ -60,6 +64,7 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
   const hasKeepWarmColor = metadata.makerNote.header !== "OLYMP";
   const firmware = exif.software !== undefined && isCameraFirmware(exif.software);
   const software = firmware ? undefined : exif.software;
+  const { rawDevelopment, rawDevelopment2 } = metadata.makerNote;
 
   return {
     profile: readProfile(cs, gradation, exif.model),
@@ -85,8 +90,9 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
     lens: {
       model: exif.lensModel ?? (entryText(equipment.get(EQUIPMENT_LENS_MODEL))?.trim() || undefined),
     },
-    editedIn: readEditedIn(software, metadata.makerNote.rawDevelopment),
-    raw: [...cs.values()].sort((a, b) => a.tag - b.tag).map(toRawSetting),
+    editedIn: readEditedIn(software, rawDevelopment, rawDevelopment2),
+    developed: readDeveloped(rawDevelopment2, exif.model),
+    raw: rawTable(cs, CAMERA_SETTINGS_TAG_NAMES),
   };
 }
 
@@ -284,13 +290,17 @@ function readGradation(cs: Ifd): Gradation | undefined {
 function readWhiteBalance(cs: Ifd, hasKeepWarmColor: boolean): WhiteBalance {
   const mode = int(cs, Tag.WhiteBalance2);
   const temperature = int(cs, Tag.WhiteBalanceTemperature);
-  const keepWarmColor = mode === WB_AUTO ? true : mode === WB_AUTO_KEEP_WARM_OFF ? false : undefined;
   return {
     mode: choice(mode, WHITE_BALANCE_MODES),
-    keepWarmColor: hasKeepWarmColor ? keepWarmColor : undefined,
+    keepWarmColor: hasKeepWarmColor ? keepWarmColor(mode) : undefined,
     temperature: temperature ? temperature : undefined,
     fineTune: readFineTune(ints(cs, Tag.WhiteBalanceFineTune)),
   };
+}
+
+/** Keep Warm Color, which a WhiteBalance2 ID of Auto records; undefined for every other mode. */
+function keepWarmColor(mode: number | undefined): boolean | undefined {
+  return mode === WB_AUTO ? true : mode === WB_AUTO_KEEP_WARM_OFF ? false : undefined;
 }
 
 /**
@@ -349,15 +359,125 @@ const OM_WORKSPACE = /^OM Workspace /;
 
 /**
  * `software` (EXIF Software, when it isn't the camera's firmware) if the photo was edited there.
- * OM Workspace copies the camera's settings into its exports unchanged, stores its edits apart and
- * marks RawDevEditStatus Edited (checked on a PEN raw file, issue #52); an export it didn't edit
- * gets no name. Other editors, such as Lightroom, leave the maker note as the camera wrote it, so
- * it never shows their edits.
+ * OM Workspace copies the camera's settings into its exports unchanged and stores its edits apart,
+ * in RawDevelopment2 (issues #52 and #53). It marks RawDevEditStatus Edited, though not always: an
+ * OM Workspace 2.3M export says Original with edits recorded. So either counts, and an export with
+ * neither gets no name. Other editors, such as Lightroom, leave the maker note as the camera wrote
+ * it, so it never shows their edits.
  */
-function readEditedIn(software: string | undefined, rawDevelopment: Ifd | undefined): string | undefined {
+function readEditedIn(
+  software: string | undefined,
+  rawDevelopment: Ifd | undefined,
+  rawDevelopment2: Ifd | undefined,
+): string | undefined {
   if (software === undefined) return undefined;
   if (!OM_WORKSPACE.test(software)) return software;
-  return rawDevelopment && int(rawDevelopment, RAW_DEV_EDIT_STATUS) ? software : undefined;
+  const marked = Boolean(rawDevelopment && int(rawDevelopment, RAW_DEV_EDIT_STATUS));
+  return marked || hasDevelopedSettings(rawDevelopment2) ? software : undefined;
+}
+
+// ---- OM Workspace's development ------------------------------------------------
+
+/** Whether OM Workspace recorded the settings it developed the raw file with. */
+function hasDevelopedSettings(rawDevelopment2: Ifd | undefined): rawDevelopment2 is Ifd {
+  return rawDevelopment2 !== undefined && int(rawDevelopment2, Dev.HasSettings) === 1;
+}
+
+/**
+ * RawDevelopment2 tags in the same layout as these CameraSettings tags, so the camera's readers
+ * read them too. Checked on PEN exports where each was changed (issue #53), except the art filter,
+ * B&W filter, picture tone, color space and noise reduction, which ExifTool decodes with the
+ * camera's labels.
+ */
+const DEVELOPED_AS_CAMERA_SETTINGS: [developed: number, camera: number][] = [
+  [Dev.PictureMode, Tag.PictureMode],
+  [Dev.ContrastValue, Tag.PictureModeContrast],
+  [Dev.SharpnessValue, Tag.PictureModeSharpness],
+  [Dev.SaturationEmphasis, Tag.PictureModeSaturation],
+  [Dev.BWFilter, Tag.PictureModeBWFilter],
+  [Dev.PictureTone, Tag.PictureModeTone],
+  [Dev.ArtFilter, Tag.ArtFilter],
+  [Dev.ColorCreatorEffect, Tag.ColorCreatorEffect],
+  [Dev.ToneLevel, Tag.ToneLevel],
+  [Dev.MonochromeProfileSettings, Tag.MonochromeProfileSettings],
+  [Dev.ColorSpace, Tag.ColorSpace],
+  [Dev.NoiseReduction, Tag.NoiseReduction],
+];
+
+/** The tag with each Color Profile's hues, by picture mode. One per profile, where the camera has one. */
+const DEVELOPED_COLOR_PROFILES: Record<number, number> = {
+  9: Dev.ColorProfile1Settings,
+  10: Dev.ColorProfile2Settings,
+  11: Dev.ColorProfile3Settings,
+};
+
+const INFERRED_HUES = "OM Workspace's tag for Color Profiles 2 and 3 is inferred, not checked (issue #53).";
+
+/**
+ * The settings OM Workspace developed the raw file with, when its export records them. Film grain,
+ * shading and toning aren't read: where it stores them isn't known yet.
+ */
+function readDeveloped(rawDevelopment2: Ifd | undefined, model: string | undefined): DevelopedRecipe | undefined {
+  if (!hasDevelopedSettings(rawDevelopment2)) return undefined;
+  const dev = rawDevelopment2;
+
+  // The tags with a camera layout, under the camera's IDs.
+  const cs: Ifd = new Map();
+  const copy = (from: number, to: number) => {
+    const entry = dev.get(from);
+    if (entry) cs.set(to, { ...entry, tag: to });
+  };
+  for (const [from, to] of DEVELOPED_AS_CAMERA_SETTINGS) copy(from, to);
+  const mode = int(dev, Dev.PictureMode);
+  const colorProfile = mode === undefined ? undefined : DEVELOPED_COLOR_PROFILES[mode];
+  if (colorProfile !== undefined) copy(colorProfile, Tag.ColorProfileSettings);
+
+  let profile = readProfile(cs, undefined, model);
+  if (profile.kind === "colorProfile" && colorProfile !== Dev.ColorProfile1Settings) {
+    profile = { ...profile, hues: profile.hues.map((h) => ({ ...h, unverified: INFERRED_HUES })) };
+  }
+  return {
+    profile,
+    tone: readTone(ints(cs, Tag.ToneLevel)),
+    whiteBalance: readDevelopedWhiteBalance(dev),
+    processing: readProcessing(cs, undefined),
+    raw: rawTable(dev, RAW_DEVELOPMENT2_TAG_NAMES),
+  };
+}
+
+const DEV_WB_KELVIN = 1;
+const DEV_WB_PRESET = 3;
+
+const DEVELOPED_FINE_TUNE =
+  "Which value is amber and which green, and how far OM Workspace goes, aren't confirmed (issue #53).";
+
+/**
+ * White balance as OM Workspace records it (0x0101): a Kelvin value, a gray point, or a preset with
+ * the camera's WhiteBalance2 ID (Auto is 0).
+ */
+function readDevelopedWhiteBalance(dev: Ifd): WhiteBalance {
+  const kind = int(dev, Dev.WhiteBalance);
+  const preset = kind === DEV_WB_PRESET ? int(dev, Dev.WhiteBalancePreset) : undefined;
+  const temperature = kind === DEV_WB_KELVIN ? int(dev, Dev.WhiteBalanceValue) : undefined;
+  return {
+    mode: kind === DEV_WB_PRESET ? choice(preset, WHITE_BALANCE_MODES) : choice(kind, RAW_DEV_WHITE_BALANCE),
+    keepWarmColor: keepWarmColor(preset),
+    temperature: temperature ? temperature : undefined,
+    fineTune: readDevelopedFineTune(ints(dev, Dev.WBFineAdjustment)),
+  };
+}
+
+/**
+ * OM Workspace's fine adjustment, in the camera's steps (its 1/1 carries over as 1/1) but going
+ * past the camera's ±7 (to 15 in one export), so the range widens to fit.
+ */
+function readDevelopedFineTune(values: number[] | undefined): WhiteBalanceFineTune | undefined {
+  const fineTune = readFineTune(values);
+  if (!fineTune) return undefined;
+  const { amber, green } = fineTune;
+  const reach = Math.max(WB_FINE_TUNE_RANGE.max, Math.abs(amber.value), Math.abs(green.value));
+  const widen = ({ value }: Ranged): Ranged => ({ value, min: -reach, max: reach, unverified: DEVELOPED_FINE_TUNE });
+  return { amber: widen(amber), green: widen(green) };
 }
 
 // ---- raw table ---------------------------------------------------------------
@@ -380,11 +500,16 @@ const TYPE_NAMES: Record<number, string> = {
 
 const MAX_RAW_BYTES = 64;
 
-function toRawSetting(entry: IfdEntry): RawSetting {
+/** Every entry of a maker-note block, sorted, with names where known. */
+function rawTable(block: Ifd, names: Record<number, string>): RawSetting[] {
+  return [...block.values()].sort((a, b) => a.tag - b.tag).map((entry) => toRawSetting(entry, names));
+}
+
+function toRawSetting(entry: IfdEntry, names: Record<number, string>): RawSetting {
   return {
     tag: entry.tag,
     id: `0x${entry.tag.toString(16).padStart(4, "0")}`,
-    name: CAMERA_SETTINGS_TAG_NAMES[entry.tag],
+    name: names[entry.tag],
     type: TYPE_NAMES[entry.type] ?? `type ${entry.type}`,
     count: entry.count,
     display: displayValue(entry),
