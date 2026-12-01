@@ -403,7 +403,7 @@ describe("buildRecipe on synthetic maker notes", () => {
         const profile = profileOf([developedMode(id), hues(0x0127, 7), hues(tag, -4)]);
         if (profile?.kind !== "colorProfile") throw new Error(`wrong kind: ${profile?.kind}`);
         expect(profile.hues[0]).toMatchObject({ hue: "Yellow", value: -4, min: -7, max: 7 });
-        expect(profile.hues[0].unverified).toMatch(/inferred/);
+        expect(profile.hues[0].unverified).toBe(true);
       }
     });
 
@@ -471,7 +471,7 @@ describe("buildRecipe on synthetic maker notes", () => {
         expect(fineTune(1, 1)?.amber).toMatchObject({ value: 1, min: -7, max: 7 });
         expect(fineTune(15, 15)?.green).toMatchObject({ value: 15, min: -15, max: 15 });
         expect(fineTune(-11, -4)).toMatchObject({ amber: { value: -11, min: -11, max: 11 }, green: { value: -4 } });
-        expect(fineTune(1, 1)?.amber.unverified).toMatch(/amber/);
+        expect(fineTune(1, 1)?.amber.unverified).toBe(true);
       });
     });
 

@@ -1,4 +1,4 @@
-import type { Section } from "./sections";
+import { UNVERIFIED, type Section } from "./sections";
 
 /** A Full details section's title: Archivo, wide and extra-bold, like the page's other headings. */
 export const SECTION_TITLE = "text-lg font-extrabold font-stretch-expanded";
@@ -34,7 +34,7 @@ export function SettingsTable({ section }: { section: Section }) {
                     <span className="ml-2 text-xs whitespace-nowrap text-zinc-500 tabular-nums">({row.range})</span>
                   )}
                   {row.unverified && (
-                    <span className="mt-1 block text-xs text-amber-700">Unverified: {row.unverified}</span>
+                    <span className="mt-1 block text-xs text-amber-700">{UNVERIFIED}</span>
                   )}
                 </td>
               </tr>

@@ -43,9 +43,8 @@ function RawTable({ raw, block }: { raw: RawSetting[]; block: string }) {
           </svg>
         </summary>
         <div className="border-t border-zinc-200">
-          <p className="px-4 py-3 text-xs text-zinc-500">
-            Every entry in {block} maker-note block, as stored. Names follow ExifTool.
-          </p>
+          {/* The names are ExifTool's (lib/recipe/tags.ts), so the values can be checked against it. */}
+          <p className="px-4 py-3 text-xs text-zinc-500">Every entry in {block} maker-note block, as stored.</p>
           {/* Long names can make the table scroll sideways on a phone. Focusable so a keyboard can
               scroll it too: some browsers (Safari) don't make scrolling boxes focusable on their own. */}
           <div

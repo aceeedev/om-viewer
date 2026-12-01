@@ -3,7 +3,7 @@ import type { WhiteBalance, WhiteBalanceFineTune } from "@/lib/recipe";
 import * as fmt from "../format";
 import { HUE_SWATCHES, whiteBalanceMode } from "../sections";
 import { DIMMED_TEXT, PanelColumn, SCREEN } from "./panel-column";
-import { UnverifiedMark, type UnverifiedNote } from "./panel-row";
+import { UnverifiedMark } from "./panel-row";
 import { SettingsScreen } from "./slider";
 import { TextRow } from "./swatch-row";
 import { BOX_CENTER, WB_SCREEN, cursorPosition } from "./white-balance-grid";
@@ -12,10 +12,12 @@ import { BOX_CENTER, WB_SCREEN, cursorPosition } from "./white-balance-grid";
 const AXIS = { green: HUE_SWATCHES.Green, amber: HUE_SWATCHES.Orange, magenta: HUE_SWATCHES.Magenta, blue: HUE_SWATCHES.Blue };
 const BOX_FILL = "#16161a";
 
-/** The footnote for a fine-tune marked unverified, as OM Workspace's is. For every panel's PanelRow. */
-export function whiteBalanceNotes(wb: WhiteBalance): UnverifiedNote[] {
-  const why = wb.fineTune?.amber.unverified;
-  return why ? [{ label: "Fine-tune", why }] : [];
+/**
+ * Whether the fine-tune is marked unverified, as OM Workspace's is (readDevelopedFineTune says
+ * why). For every panel's PanelRow.
+ */
+export function fineTuneUnverified(wb: WhiteBalance): boolean {
+  return Boolean(wb.fineTune?.amber.unverified);
 }
 
 /**

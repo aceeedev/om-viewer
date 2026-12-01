@@ -411,10 +411,6 @@ const DEVELOPED_COLOR_PROFILES: Record<number, number> = {
   11: Dev.ColorProfile3Settings,
 };
 
-/** Unverified notes, shown under the values (issue #53 has the details). */
-const INFERRED_HUES =
-  "where OM Workspace stores Color Profiles 2 and 3 is inferred from Color Profile 1 and hasn't been confirmed.";
-
 /**
  * The settings OM Workspace developed the raw file with, when its export records them. Film grain,
  * shading and toning aren't read: where it stores them isn't known yet.
@@ -436,7 +432,10 @@ function readDeveloped(rawDevelopment2: Ifd | undefined, model: string | undefin
 
   let profile = readProfile(cs, undefined, model);
   if (profile.kind === "colorProfile" && colorProfile !== Dev.ColorProfile1Settings) {
-    profile = { ...profile, hues: profile.hues.map((h) => ({ ...h, unverified: INFERRED_HUES })) };
+    // Unverified: only Color Profile 1 has been seen in an export (0x0127). Profiles 2 and 3 are
+    // assumed to be 0x012c and 0x012d, which have the same layout: the range, then 12 hues
+    // (issue #53).
+    profile = { ...profile, hues: profile.hues.map((h) => ({ ...h, unverified: true })) };
   }
   return {
     profile,
@@ -449,9 +448,6 @@ function readDeveloped(rawDevelopment2: Ifd | undefined, model: string | undefin
 
 const DEV_WB_KELVIN = 1;
 const DEV_WB_PRESET = 3;
-
-const DEVELOPED_FINE_TUNE =
-  "OM Workspace's values are read in the camera's order, amber first, which hasn't been confirmed, and how far it goes isn't known.";
 
 /**
  * White balance as OM Workspace records it (0x0101): a Kelvin value, a gray point, or a preset with
@@ -478,7 +474,10 @@ function readDevelopedFineTune(values: number[] | undefined): WhiteBalanceFineTu
   if (!fineTune) return undefined;
   const { amber, green } = fineTune;
   const reach = Math.max(WB_FINE_TUNE_RANGE.max, Math.abs(amber.value), Math.abs(green.value));
-  const widen = ({ value }: Ranged): Ranged => ({ value, min: -reach, max: reach, unverified: DEVELOPED_FINE_TUNE });
+  // Unverified: the values are read in the camera's order, amber first, which hasn't been
+  // confirmed (the export made to test it set both to 15), and how far OM Workspace's slider
+  // goes isn't known beyond reaching 15 (issue #53).
+  const widen = ({ value }: Ranged): Ranged => ({ value, min: -reach, max: reach, unverified: true });
   return { amber: widen(amber), green: widen(green) };
 }
 

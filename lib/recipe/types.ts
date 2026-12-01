@@ -5,8 +5,11 @@ export interface Ranged {
   value: number;
   min: number;
   max: number;
-  /** Set when where this value is stored hasn't been confirmed; explains the assumption. */
-  unverified?: string;
+  /**
+   * Set when where this value is stored, or what it means, hasn't been confirmed. The page only
+   * marks it; the code that sets it says why.
+   */
+  unverified?: boolean;
 }
 
 /** An enumerated setting: the stored ID and its label. */

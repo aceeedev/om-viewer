@@ -16,13 +16,19 @@ import {
 } from "@/lib/recipe";
 import * as fmt from "./format";
 
+/**
+ * The page's note for a setting that hasn't been confirmed. Why each one is unconfirmed is in a
+ * comment where it's marked, not on the page.
+ */
+export const UNVERIFIED = "Read from the photo, but not confirmed yet";
+
 export interface Row {
   label: string;
   value: string;
   /** The camera's range for this setting, e.g. "−5 to +5". */
   range?: string;
-  /** Why this value's meaning is uncertain; shown under it. */
-  unverified?: string;
+  /** Set when this value hasn't been confirmed; UNVERIFIED is shown under it. */
+  unverified?: boolean;
   /** CSS color for a small swatch next to the label (Color Profile hues). */
   swatch?: string;
 }

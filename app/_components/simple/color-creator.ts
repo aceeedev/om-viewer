@@ -8,11 +8,6 @@
  */
 import { HUE_SWATCHES } from "../sections";
 
-/** Shown as a footnote wherever the ring's colors are drawn. */
-export const HUE_STEPS_UNVERIFIED =
-  "which color each of the 30 steps is hasn't been confirmed. The ring assumes step 0 is yellow, " +
-  "at the top, with the steps going clockwise through red, blue and green like the other wheels.";
-
 /** The Color Profile hues' colors in the camera's order, clockwise from yellow. */
 export const PALETTE: readonly string[] = Object.values(HUE_SWATCHES);
 

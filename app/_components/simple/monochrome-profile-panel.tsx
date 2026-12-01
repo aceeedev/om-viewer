@@ -4,7 +4,7 @@ import { PanelRow } from "./panel-row";
 import { ExposureCompSlider, SettingSlider, Slider } from "./slider";
 import { SwatchRow, TONING } from "./swatch-row";
 import { ToneCurvePanel } from "./tone-curve-panel";
-import { WhiteBalanceAndSliders, whiteBalanceNotes } from "./white-balance-panel";
+import { WhiteBalanceAndSliders, fineTuneUnverified } from "./white-balance-panel";
 
 /** Film grain steps, Off to High, as the slider's scale. */
 const GRAIN_STEPS = [0, 1, 2, 3].map((id) => FILM_GRAIN[id]);
@@ -17,7 +17,7 @@ export function MonochromeProfilePanel({ profile, recipe }: { profile: Monochrom
   const { shading, filmGrain, toning, sharpness, contrast } = profile;
 
   return (
-    <PanelRow notes={whiteBalanceNotes(recipe.whiteBalance)}>
+    <PanelRow unverified={fineTuneUnverified(recipe.whiteBalance)}>
       <FilterWheel filter={profile.filter} level={profile.filterStrength} />
       <ToneCurvePanel tone={recipe.tone} />
       <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
