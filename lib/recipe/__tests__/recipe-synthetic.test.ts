@@ -204,6 +204,67 @@ describe("buildRecipe on synthetic maker notes", () => {
       const az1 = recipeFor(settings(noRange(0x0503), noRange(0x0505), noRange(0x0506)), olymp);
       expect(az1.profile).toEqual({ kind: "unknown", mode: { id: -1, label: "Unknown" } });
     });
+
+    describe("that records its settings in the main maker note", () => {
+      /** A photo with only main maker-note tags and no CameraSettings, as the E-10 writes it. */
+      const mainNoteRecipe = (...main: Field[]): Recipe => {
+        const makerNote = buildMakerNote("OLYMP", [{ tag: 0x0201, type: "u16", value: [2] }, ...main], false);
+        const result = parseJpeg(buildOmJpeg({ header: "OLYMP", le: false, model: "E-10", makerNote }));
+        if (!result.ok) throw new Error(result.error.message);
+        return buildRecipe(result.metadata);
+      };
+      const contrast = (id: number): Field => ({ tag: 0x1029, type: "u16", value: [id] });
+      const sharpness = (id: number): Field => ({ tag: 0x100f, type: "u16", value: [id] });
+      const wbMode = (...values: number[]): Field => ({ tag: 0x1015, type: "u16", value: values });
+
+      it("reads its contrast and sharpness by name, with no range", () => {
+        const recipe = mainNoteRecipe(contrast(0), sharpness(2));
+        expect(recipe.profile).toEqual({
+          kind: "pictureSettings",
+          mode: { id: -1, label: "Unknown" },
+          contrastLevel: { id: 0, label: "High" },
+          sharpnessLevel: { id: 2, label: "Soft" },
+        });
+        const one = mainNoteRecipe(sharpness(1)); // the C-2500L records only sharpness
+        expect(one.profile).toMatchObject({ contrastLevel: undefined, sharpnessLevel: { label: "Hard" } });
+        expect(mainNoteRecipe(contrast(7)).profile).toMatchObject({ contrastLevel: { id: 7, label: "Unknown (7)" } });
+      });
+
+      it("reads white balance from WBMode, naming a preset by its temperature", () => {
+        const wb = (...values: number[]) => mainNoteRecipe(contrast(1), wbMode(...values)).whiteBalance;
+        expect(wb(2, 7)).toEqual({ mode: { id: 0x0207, label: "6500K" }, temperature: 6500 });
+        expect(wb(1, 0)).toEqual({ mode: { id: 0x0100, label: "Auto" } });
+        expect(wb(1, 4)).toEqual({ mode: { id: 0x0104, label: "Auto (4)" } });
+        expect(wb(3, 0)).toEqual({ mode: { id: 0x0300, label: "One-touch" } });
+        // The C-160 and D-390 write "1 1", which ExifTool doesn't name either.
+        expect(wb(1, 1)).toEqual({ mode: { id: 0x0101, label: "Unknown (1 1)" } });
+      });
+
+      it("has no picture settings without contrast or sharpness", () => {
+        const recipe = mainNoteRecipe(wbMode(1, 0));
+        expect(recipe.profile).toEqual({ kind: "unknown", mode: { id: -1, label: "Unknown" } });
+        expect(recipe.whiteBalance.mode?.label).toBe("Auto");
+        expect(mainNoteRecipe().whiteBalance).toEqual({
+          mode: undefined,
+          keepWarmColor: undefined,
+          temperature: undefined,
+          fineTune: undefined,
+        });
+      });
+
+      it("prefers CameraSettings, where the E-1 writes the same settings in finer steps", () => {
+        // The E-1 also writes Contrast and Sharpness in the main maker note, as High for +1 and +2.
+        const recipe = recipeFor(settings({ tag: 0x0505, type: "s16", value: [2, -2, 2] }), {
+          ...olymp,
+          model: "E-1",
+          mainFields: [contrast(0), sharpness(0), wbMode(2, 2)],
+        });
+        expect(recipe.profile).toMatchObject({ kind: "pictureSettings", contrast: { value: 2 } });
+        expect(recipe.profile).not.toHaveProperty("contrastLevel");
+        expect(recipe.profile).not.toHaveProperty("sharpnessLevel");
+        expect(recipe.whiteBalance.mode).toEqual({ id: 0, label: "Auto" }); // WhiteBalance2, not WBMode
+      });
+    });
   });
 
   it("gives i-Enhance its effect and other standard modes none", () => {

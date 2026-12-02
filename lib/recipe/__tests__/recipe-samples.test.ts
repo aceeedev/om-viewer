@@ -116,6 +116,24 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
         .map((name) => section.find((t) => t.key === `Olympus:${name}`)?.val)
         .map((val) => (val === undefined ? undefined : String(val).split("; ")[0]))
         .find((name) => name !== undefined && name !== "Off");
+    /**
+     * A main maker-note tag as ExifTool prints it, or undefined when the camera doesn't write it.
+     * Checked by ID too, as `section` holds only CameraSettings.
+     */
+    const printedMain = (name: string, id: number): string | undefined => {
+      const tag = exiftool.get(file)![`Olympus:${name}`] as ExiftoolTag | undefined;
+      return tag?.id === id ? String(tag.val) : undefined;
+    };
+    /** On a camera without picture modes, whether CameraSettings hold a setting it can change. */
+    const cameraSettingsSettable = (): boolean =>
+      ["CustomSaturation", "ContrastSetting", "SharpnessSetting"].some((name) => {
+        const printedValue = printedIfAny(name);
+        const range = printedValue && /\(min (\S+), max (\S+)\)$/.exec(printedValue);
+        return Boolean(range && range[1] !== range[2]);
+      });
+    /** The contrast or sharpness the E-10, E-20 and some older compacts write in the main maker note. */
+    const mainContrast = () => printedMain("Contrast", 0x1029);
+    const mainSharpness = () => printedMain("Sharpness", 0x100f);
     /** The value of whichever of these tag names this exiftool version uses. */
     const printedAny = (names: string[]): string => {
       const tag = section.find((t) => names.some((name) => t.key === `Olympus:${name}`));
@@ -134,13 +152,10 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
 
     it("picture mode and profile kind", () => {
       if (printedIfAny("PictureMode") === undefined) {
-        // A camera without picture modes: picture settings if it can change any of these.
-        const settable = ["CustomSaturation", "ContrastSetting", "SharpnessSetting"].some((name) => {
-          const printedValue = printedIfAny(name);
-          const range = printedValue && /\(min (\S+), max (\S+)\)$/.exec(printedValue);
-          return range && range[1] !== range[2];
-        });
-        expect(recipe.profile.kind).toBe(settable ? "pictureSettings" : "unknown");
+        // A camera without picture modes: picture settings if it can change any in CameraSettings,
+        // or records contrast or sharpness in the main maker note.
+        const settings = cameraSettingsSettable() || mainContrast() !== undefined || mainSharpness() !== undefined;
+        expect(recipe.profile.kind).toBe(settings ? "pictureSettings" : "unknown");
         expect(recipe.profile.mode).toEqual({ id: -1, label: "Unknown" });
         return;
       }
@@ -210,6 +225,10 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
           expect(p.modifiedSaturation?.label).toBe(modified === "Off" ? undefined : modified);
           const gradation = printedIfAny("Gradation");
           expectGradation(p.gradation, gradation === "n/a" ? undefined : gradation);
+          // The main maker note's, only when CameraSettings hold none: the E-1 and E-300 write both.
+          const fromMain = cameraSettingsSettable() ? undefined : { contrast: mainContrast(), sharpness: mainSharpness() };
+          expect(p.contrastLevel?.label).toBe(fromMain?.contrast);
+          expect(p.sharpnessLevel?.label).toBe(fromMain?.sharpness);
           break;
         }
         case "unknown":
@@ -229,9 +248,15 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       const wb = recipe.whiteBalance;
       // ExifTool doesn't name 68, the TG-6 and TG-7's shallow underwater preset; OM Workspace does (#49).
       const printedMode = printedIfAny("WhiteBalance2");
-      expect(wb.mode?.label).toBe(printedMode === "Unknown (68)" ? "Underwater: Shallow" : printedMode);
+      // Without it, the E-10, E-20 and some older compacts' WBMode, with a preset ("3000 Kelvin")
+      // named by its temperature.
+      const wbMode = printedMode === undefined ? printedMain("WBMode", 0x1015) : undefined;
+      const kelvin = wbMode === undefined ? undefined : /^(\d+) Kelvin$/.exec(wbMode)?.[1];
+      const mainLabel = kelvin === undefined ? wbMode : `${kelvin}K`;
+      expect(wb.mode?.label).toBe(printedMode === "Unknown (68)" ? "Underwater: Shallow" : (printedMode ?? mainLabel));
       const temperature = printedIfAny("WhiteBalanceTemperature");
-      expect(wb.temperature).toBe(temperature === undefined || temperature === "Auto" ? undefined : Number(temperature));
+      const recorded = temperature === undefined || temperature === "Auto" ? undefined : Number(temperature);
+      expect(wb.temperature).toBe(kelvin === undefined ? recorded : Number(kelvin));
       const keepWarmColor: Record<string, boolean> = { Auto: true, "Auto (Keep Warm Color Off)": false };
       // The E-330 to E-500 write Auto but predate Keep Warm Color.
       expect(wb.keepWarmColor).toBe(header === "OLYMP" ? undefined : keepWarmColor[printed("WhiteBalance2")]);

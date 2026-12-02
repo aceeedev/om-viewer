@@ -7,10 +7,12 @@ import {
   CameraSettingsTag as Tag,
   COLOR_PROFILE_HUES,
   COLOR_SPACES,
+  CONTRAST_LEVELS,
   E1_SATURATIONS,
   FILM_GRAIN,
   GRADATION_SELECTION,
   GRADATIONS,
+  MainTag,
   MODIFIED_SATURATIONS,
   MONOCHROME_COLORS,
   MONOCHROME_FILTERS,
@@ -22,7 +24,9 @@ import {
   RAW_DEV_WHITE_BALANCE,
   RAW_DEVELOPMENT2_TAG_NAMES,
   RawDevelopment2Tag as Dev,
+  SHARPNESS_LEVELS,
   TONE_LEVEL_TYPES,
+  WB_MODES,
   WHITE_BALANCE_MODES,
 } from "./tags";
 import type {
@@ -57,6 +61,7 @@ const WB_AUTO_KEEP_WARM_OFF = 1;
 /** Turn parsed maker notes into labeled settings. Missing tags become undefined fields. */
 export function buildRecipe(metadata: PhotoMetadata): Recipe {
   const cs: Ifd = metadata.makerNote.cameraSettings ?? new Map();
+  const { main } = metadata.makerNote;
   const equipment: Ifd = metadata.makerNote.equipment ?? new Map();
   const { exif } = metadata;
   const gradation = readGradation(cs);
@@ -67,9 +72,9 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
   const { rawDevelopment, rawDevelopment2 } = metadata.makerNote;
 
   return {
-    profile: readProfile(cs, gradation, exif.model),
+    profile: readProfile(cs, gradation, exif.model, main),
     tone: readTone(ints(cs, Tag.ToneLevel)),
-    whiteBalance: readWhiteBalance(cs, hasKeepWarmColor),
+    whiteBalance: readWhiteBalance(cs, main, hasKeepWarmColor),
     processing: readProcessing(cs, gradation),
     exposure: {
       exposureTime: exif.exposureTime,
@@ -132,7 +137,13 @@ function artFilterId(cs: Ifd): number {
   return ints(cs, Tag.ArtFilter)?.[0] || ints(cs, Tag.MagicFilter)?.[0] || 0;
 }
 
-function readProfile(cs: Ifd, gradation: Gradation | undefined, model: string | undefined): Profile {
+/** `main` is the main maker-note IFD, where the E-10, E-20 and some older compacts keep their settings. */
+function readProfile(
+  cs: Ifd,
+  gradation: Gradation | undefined,
+  model: string | undefined,
+  main: Ifd = new Map(),
+): Profile {
   const mode = readPictureMode(cs);
   const contrast = rangedAt(ints(cs, Tag.PictureModeContrast));
   const sharpness = rangedAt(ints(cs, Tag.PictureModeSharpness));
@@ -151,7 +162,7 @@ function readProfile(cs: Ifd, gradation: Gradation | undefined, model: string | 
   }
 
   if (id === -1) {
-    const settings = readPictureSettings(cs, gradation, model);
+    const settings = readPictureSettings(cs, gradation, model) ?? readMainNoteSettings(main, mode);
     if (settings) return settings;
   }
 
@@ -256,6 +267,18 @@ function readPictureSettings(
 }
 
 /**
+ * The contrast and sharpness the E-10, E-20 and some older compacts record by name in the main
+ * maker note, for a camera whose CameraSettings hold none it can change. Undefined when neither is
+ * there.
+ */
+function readMainNoteSettings(main: Ifd, mode: PictureMode): PictureSettingsProfile | undefined {
+  const contrastLevel = choice(int(main, MainTag.Contrast), CONTRAST_LEVELS);
+  const sharpnessLevel = choice(int(main, MainTag.Sharpness), SHARPNESS_LEVELS);
+  if (!contrastLevel && !sharpnessLevel) return undefined;
+  return { kind: "pictureSettings", mode, contrastLevel, sharpnessLevel };
+}
+
+/**
  * Shading Effect, for Color and Monochrome Profiles alike. ExifTool names the tag after
  * Monochrome Profiles, but Color Profile shots keep their shading there too (checked on two
  * OM-3 Color Profile photos with shading −1, issue #9).
@@ -287,8 +310,11 @@ function readGradation(cs: Ifd): Gradation | undefined {
     : base;
 }
 
-function readWhiteBalance(cs: Ifd, hasKeepWarmColor: boolean): WhiteBalance {
+/** From CameraSettings, or from the main maker note's WBMode on a camera without them (the E-10). */
+function readWhiteBalance(cs: Ifd, main: Ifd, hasKeepWarmColor: boolean): WhiteBalance {
   const mode = int(cs, Tag.WhiteBalance2);
+  const wbMode = ints(main, MainTag.WBMode);
+  if (mode === undefined && wbMode) return readWBMode(wbMode);
   const temperature = int(cs, Tag.WhiteBalanceTemperature);
   return {
     mode: choice(mode, WHITE_BALANCE_MODES),
@@ -296,6 +322,20 @@ function readWhiteBalance(cs: Ifd, hasKeepWarmColor: boolean): WhiteBalance {
     temperature: temperature ? temperature : undefined,
     fineTune: readFineTune(ints(cs, Tag.WhiteBalanceFineTune)),
   };
+}
+
+/**
+ * WBMode, where the E-10, E-20 and some older compacts record white balance. A preset is named by
+ * its temperature, as newer bodies' presets are ("3000K" where ExifTool says "3000 Kelvin"). The
+ * mode's ID packs its two values, the kind and which one: 0x0202 for "2 2".
+ */
+function readWBMode(values: number[]): WhiteBalance {
+  const key = values.join(" ");
+  const label = WB_MODES[key] ?? `Unknown (${key})`;
+  const id = (values[0] << 8) | (values[1] ?? 0);
+  const kelvin = /^(\d+) Kelvin$/.exec(label)?.[1];
+  if (kelvin === undefined) return { mode: { id, label } };
+  return { mode: { id, label: `${kelvin}K` }, temperature: Number(kelvin) };
 }
 
 /** Keep Warm Color, which a WhiteBalance2 ID of Auto records; undefined for every other mode. */

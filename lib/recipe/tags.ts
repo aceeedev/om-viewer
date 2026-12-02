@@ -1,8 +1,53 @@
 /**
- * OM System / Olympus CameraSettings tag IDs and value labels.
+ * OM System / Olympus maker-note tag IDs and value labels.
  * Names and labels follow ExifTool (Image::ExifTool::Olympus, v13.50) so output can be
  * cross-checked against it; presentation-friendly wording belongs in the UI layer.
  */
+
+/**
+ * Settings the E-10, E-20 and some older compacts (the C-720UZ, C-5000, X-1, μ-10D to μ-25D and
+ * others) record in the main maker-note IFD, as they have no CameraSettings block (issue #51). The
+ * E-1 and E-300 write Contrast and Sharpness here too, but only as a summary of their
+ * CameraSettings values (High for +1 and +2).
+ */
+export const MainTag = {
+  Sharpness: 0x100f,
+  WBMode: 0x1015,
+  Contrast: 0x1029,
+} as const;
+
+/** Contrast (main 0x1029). */
+export const CONTRAST_LEVELS: Record<number, string> = {
+  0: "High",
+  1: "Normal",
+  2: "Low",
+};
+
+/** Sharpness (main 0x100f). */
+export const SHARPNESS_LEVELS: Record<number, string> = {
+  0: "Normal",
+  1: "Hard",
+  2: "Soft",
+};
+
+/**
+ * WBMode (main 0x1015), keyed by its values as ExifTool does: the kind (1 Auto, 2 a preset, 3
+ * One-touch), then which one.
+ */
+export const WB_MODES: Record<string, string> = {
+  "1": "Auto",
+  "1 0": "Auto",
+  "1 2": "Auto (2)",
+  "1 4": "Auto (4)",
+  "2 2": "3000 Kelvin",
+  "2 3": "3700 Kelvin",
+  "2 4": "4000 Kelvin",
+  "2 5": "4500 Kelvin",
+  "2 6": "5500 Kelvin",
+  "2 7": "6500 Kelvin",
+  "2 8": "7500 Kelvin",
+  "3 0": "One-touch",
+};
 
 export const CameraSettingsTag = {
   WhiteBalance2: 0x0500,

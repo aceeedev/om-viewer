@@ -226,7 +226,10 @@ export function profileSections(profile: Profile): Section[] {
             saturationRow(profile.saturation),
             choice("Modified saturation", profile.modifiedSaturation),
             ranged("Contrast", profile.contrast),
+            // By name, with no range, on the E-10, E-20 and some older compacts.
+            choice("Contrast", profile.contrastLevel),
             ranged("Sharpness", profile.sharpness),
+            choice("Sharpness", profile.sharpnessLevel),
             gradation(profile.gradation),
           ),
         },
