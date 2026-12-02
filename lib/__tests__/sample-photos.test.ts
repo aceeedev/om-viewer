@@ -73,6 +73,10 @@ describe.each(SAMPLE_PHOTOS.map((photo) => [photo.name, photo] as const))("%s", 
     for (const [name, tag] of Object.entries(EXIF_SERIALS)) expect(exifIfd.has(tag), name).toBe(false);
     const text = new TextDecoder("latin1").decode(bytes);
     expect(text).not.toMatch(/aux:(Lens)?SerialNumber/); // XMP
+    // So the page shows none.
+    const { camera, lens } = buildRecipe(result.metadata);
+    const shown = [camera.serialNumber, camera.internalSerialNumber, camera.flashSerialNumber];
+    expect([...shown, lens.serialNumber, lens.extenderSerialNumber].filter(Boolean)).toEqual([]);
   });
 });
 

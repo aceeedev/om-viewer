@@ -8,7 +8,8 @@
  * Settings the E-10, E-20 and some older compacts (the C-720UZ, C-5000, X-1, μ-10D to μ-25D and
  * others) record in the main maker-note IFD, as they have no CameraSettings block (issue #51). The
  * E-1 and E-300 write Contrast and Sharpness here too, but only as a summary of their
- * CameraSettings values (High for +1 and +2).
+ * CameraSettings values (High for +1 and +2). Cameras without an Equipment block record their
+ * serial number here as well (issue #61).
  */
 export const MainTag = {
   /** Every camera with an "OLYMP" maker note writes it, Off unless black and white mode is on. */
@@ -17,8 +18,15 @@ export const MainTag = {
   OneTouchWB: 0x0302,
   /** Older compacts; the E-300 and newer bodies write SceneMode in CameraSettings instead. */
   SceneMode: 0x0403,
+  /**
+   * The body's serial number on later compacts without an Equipment block (the C-7070WZ, the FE
+   * and SP series and some μ models). ExifTool names 0x101a the same.
+   */
+  SerialNumber: 0x0404,
   Sharpness: 0x100f,
   WBMode: 0x1015,
+  /** The body's serial number on the E-10, E-20 and earlier compacts (the C-720UZ, X-1 and μ-10D). */
+  OldSerialNumber: 0x101a,
   Contrast: 0x1029,
 } as const;
 

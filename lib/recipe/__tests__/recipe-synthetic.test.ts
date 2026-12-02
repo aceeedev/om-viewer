@@ -6,6 +6,7 @@ import {
   buildOmJpeg,
   developedMode,
   sampleCameraSettings,
+  sampleEquipment,
   sampleRawDevelopment2,
   withFields,
   type Field,
@@ -420,6 +421,85 @@ describe("buildRecipe on synthetic maker notes", () => {
     for (const software of ["OM Workspace 2.4.1W", "OM Workspace 2.4M", "Adobe Photoshop Lightroom 6.3 (Macintosh)"]) {
       expect(camera(software), software).toMatchObject({ firmware: undefined, software });
     }
+  });
+
+  describe("reads serial numbers", () => {
+    const text = (tag: number, value: string): Field => ({ tag, type: "ascii", value });
+    const equipment = (...fields: Field[]) => withFields(sampleEquipment, fields);
+    /** EXIF's body and lens serials, as software that rewrites the EXIF may copy them there. */
+    const exifSerials = [text(0xa431, "EXIF-BODY-1"), text(0xa435, "EXIF-LENS-1")];
+    /** A photo from a camera without an Equipment block, with these main maker-note fields. */
+    const mainNoteRecipe = (...mainFields: Field[]): Recipe =>
+      recipeFor(sampleCameraSettings, {
+        header: "OLYMP",
+        subIfdAs: "embedded",
+        model: "C7070WZ",
+        equipment: null,
+        mainFields,
+      });
+
+    it("from the Equipment block, before EXIF's", () => {
+      const recipe = recipeFor(sampleCameraSettings, {
+        equipment: equipment(
+          text(0x0101, "BJXA03231"),
+          text(0x0102, "4250607002099000"),
+          text(0x0202, "A0GA0429700"),
+          text(0x0302, "ABC123"),
+          text(0x1003, "01018921"),
+        ),
+        exifFields: exifSerials,
+      });
+      expect(recipe.camera).toMatchObject({
+        serialNumber: "BJXA03231",
+        internalSerialNumber: "4250607002099000",
+        flashSerialNumber: "01018921",
+      });
+      expect(recipe.lens).toMatchObject({ serialNumber: "A0GA0429700", extenderSerialNumber: "ABC123" });
+    });
+
+    it("from the main maker note on a camera without an Equipment block, trimmed", () => {
+      // 0x0404 on later compacts (the C-7070WZ), 0x101a padded with spaces on the E-10 and early ones.
+      expect(mainNoteRecipe(text(0x0404, "000740701182")).camera.serialNumber).toBe("000740701182");
+      expect(mainNoteRecipe(text(0x101a, "152005614".padEnd(31))).camera.serialNumber).toBe("152005614");
+      expect(mainNoteRecipe(text(0x101a, "s404028227 \r\n")).camera.serialNumber).toBe("s404028227");
+    });
+
+    it("from EXIF when the maker note has none", () => {
+      const recipe = recipeFor(sampleCameraSettings, { exifFields: exifSerials });
+      expect(recipe.camera.serialNumber).toBe("EXIF-BODY-1");
+      expect(recipe.lens.serialNumber).toBe("EXIF-LENS-1");
+    });
+
+    it("none when the photo records none, and none of the others", () => {
+      const recipe = recipeFor(sampleCameraSettings);
+      expect(recipe.camera).toMatchObject({
+        serialNumber: undefined,
+        internalSerialNumber: undefined,
+        flashSerialNumber: undefined,
+      });
+      expect(recipe.lens).toMatchObject({ serialNumber: undefined, extenderSerialNumber: undefined });
+    });
+
+    it("leaving out what cameras store that isn't a serial number", () => {
+      const bodySerial = (value: string) =>
+        recipeFor(sampleCameraSettings, { equipment: equipment(text(0x0101, value)) }).camera.serialNumber;
+      expect(bodySerial("")).toBeUndefined(); // blanked, as in the "Try a sample" photos
+      expect(bodySerial("         ")).toBeUndefined();
+      expect(bodySerial("000000000000")).toBeUndefined(); // the SP-565UZ and others
+      expect(bodySerial(":4>0563\xff\xdb")).toBeUndefined(); // the FE-120's points into the JPEG data
+      expect(bodySerial("SERIAL\x01NO1")).toBeUndefined();
+      // What the camera recorded, though no real serial number.
+      expect(bodySerial("000000001")).toBe("000000001");
+      expect(mainNoteRecipe(text(0x101a, "OLYMPUS DIGITAL CAMERA")).camera.serialNumber).toBeUndefined(); // the C-2500L
+      // An E-300's lens: EXIF's serial is read in its place.
+      const lens = recipeFor(sampleCameraSettings, { equipment: equipment(text(0x0202, "000000000")) }).lens;
+      expect(lens.serialNumber).toBeUndefined();
+      const withExif = recipeFor(sampleCameraSettings, {
+        equipment: equipment(text(0x0202, "000000000")),
+        exifFields: exifSerials,
+      });
+      expect(withExif.lens.serialNumber).toBe("EXIF-LENS-1");
+    });
   });
 
   describe("names the software a photo was edited in", () => {

@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { readPhotoMetadata, type MakerNoteHeader } from "@/lib/exif";
+import { readPhotoMetadata, type ExifBasics, type MakerNoteHeader } from "@/lib/exif";
 import { buildRecipe, type Gradation, type Profile, type Ranged, type Recipe, type ToneLevels } from "@/lib/recipe";
 import {
   exiftoolSection,
@@ -77,6 +77,18 @@ const FINE_TUNE_NAMES = ["WhiteBalanceFineTune", "WhiteBalanceBracket"];
  */
 const EDITORS = /^(?:OM Workspace|Adobe Photoshop Lightroom) /;
 
+/**
+ * A stored serial number as the recipe has it: trimmed, and left out unless it's printable ASCII
+ * with a digit in it and isn't all zeros. Some cameras store "OLYMPUS DIGITAL CAMERA" (the
+ * C-2500L) or zeros in its place. exiftool's JSON prints bytes that aren't UTF-8 as "?" (two in
+ * the FE-120's, which points into the JPEG data), so a "?" counts as one of those.
+ */
+function asSerial(stored: unknown): string | undefined {
+  const value = stored === undefined ? "" : String(stored).trim();
+  const printable = /^[\x20-\x3e\x40-\x7e]*\d[\x20-\x3e\x40-\x7e]*$/;
+  return printable.test(value) && !/^0+$/.test(value) ? value : undefined;
+}
+
 /** `artFilter` is the filter's name from `shotArtFilter`, if one is set. */
 function expectedKind(label: string, artFilter: string | undefined): Profile["kind"] {
   // An art filter sets the look whatever picture mode is stored with it (Natural on the E-M10 Mark IV).
@@ -113,6 +125,7 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     let header: MakerNoteHeader;
     /** EXIF Software, as the parser read it (checked against exiftool in the exif samples test). */
     let software: string | undefined;
+    let exif: ExifBasics;
     let section: ReturnType<typeof exiftoolSection>;
     const printed = (name: string): string => printedAny([name]);
     /** The printed value, or undefined when the camera doesn't record the tag (older bodies). */
@@ -162,6 +175,7 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       recipe = buildRecipe(result.metadata);
       header = result.metadata.makerNote.header;
       software = result.metadata.exif.software;
+      exif = result.metadata.exif;
       section = exiftoolSection(exiftool.get(file)!, "Olympus:CameraSettingsVersion");
     });
 
@@ -315,6 +329,22 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       const editor = software !== undefined && EDITORS.test(software);
       expect(recipe.camera.firmware).toBe(editor ? undefined : software);
       expect(recipe.camera.software).toBe(editor ? software : undefined);
+    });
+
+    it("serial numbers, from the maker note or else EXIF", () => {
+      /** A tag exiftool printed, by its name and ID: "SerialNumber" is at three IDs (issue #61). */
+      const stored = (name: string, id: number) => {
+        const tag = exiftool.get(file)![`Olympus:${name}`] as ExiftoolTag | undefined;
+        return tag?.id === id ? tag.val : undefined;
+      };
+      // Equipment on the E-1 and later, the main maker note's 0x0404 or 0x101a on older compacts.
+      const body = [0x0101, 0x0404, 0x101a].map((id) => asSerial(stored("SerialNumber", id))).find(Boolean);
+      expect(recipe.camera.serialNumber).toBe(body ?? asSerial(exif.bodySerialNumber));
+      expect(recipe.camera.internalSerialNumber).toBe(asSerial(stored("InternalSerialNumber", 0x0102)));
+      expect(recipe.camera.flashSerialNumber).toBe(asSerial(stored("FlashSerialNumber", 0x1003)));
+      const lens = asSerial(stored("LensSerialNumber", 0x0202));
+      expect(recipe.lens.serialNumber).toBe(lens ?? asSerial(exif.lensSerialNumber));
+      expect(recipe.lens.extenderSerialNumber).toBe(asSerial(stored("ExtenderSerialNumber", 0x0302)));
     });
 
     it("names the software the photo was edited in", () => {
