@@ -118,6 +118,11 @@ export interface PictureSettingsProfile extends ProfileBase {
   contrastLevel?: Choice;
   /** Hard, Normal or Soft, with no range for the same reason. */
   sharpnessLevel?: Choice;
+  /**
+   * True when the camera's black and white mode was on. Every camera of the time records it, so
+   * it's left out when off.
+   */
+  blackAndWhite?: boolean;
 }
 
 export interface UnknownProfile {
@@ -147,6 +152,11 @@ export interface WhiteBalance {
   temperature?: number;
   /** The white balance compensation, in steps along the camera's two axes. */
   fineTune?: WhiteBalanceFineTune;
+  /**
+   * OneTouchWB, as older compacts without a white balance mode record it: Off, On or "On
+   * (Preset)". What On means isn't known, so it isn't read as the mode.
+   */
+  oneTouchWB?: Choice;
 }
 
 export interface WhiteBalanceFineTune {
@@ -181,6 +191,8 @@ export interface Exposure {
   exposureCompensation?: number;
   dateTimeOriginal?: string;
   offsetTimeOriginal?: string;
+  /** On a camera without picture modes (the E-300 and older compacts), from the maker note. */
+  sceneMode?: Choice;
 }
 
 export interface Camera {

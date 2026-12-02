@@ -264,6 +264,49 @@ describe("buildRecipe on synthetic maker notes", () => {
         expect(recipe.profile).not.toHaveProperty("sharpnessLevel");
         expect(recipe.whiteBalance.mode).toEqual({ id: 0, label: "Auto" }); // WhiteBalance2, not WBMode
       });
+
+      it("reads black and white mode only when it's on, even with no other settings", () => {
+        const bw = (id: number): Field => ({ tag: 0x0203, type: "u16", value: [id] });
+        expect(mainNoteRecipe(contrast(1), bw(1)).profile).toMatchObject({
+          contrastLevel: { label: "Normal" },
+          blackAndWhite: true,
+        });
+        expect(mainNoteRecipe(bw(1)).profile).toEqual({
+          kind: "pictureSettings",
+          mode: { id: -1, label: "Unknown" },
+          blackAndWhite: true,
+        });
+        // Off, and "(none)" on some compacts.
+        for (const off of [0, 6]) {
+          expect(mainNoteRecipe(contrast(1), bw(off)).profile).not.toHaveProperty("blackAndWhite");
+          expect(mainNoteRecipe(bw(off)).profile.kind).toBe("unknown");
+        }
+        // With CameraSettings too, as the E-1 has, but not on a camera with picture modes.
+        const e1 = recipeFor(settings(), { ...olymp, model: "E-1", mainFields: [bw(1)] });
+        expect(e1.profile).toMatchObject({ contrast: { value: -1 }, blackAndWhite: true });
+        const natural = recipeFor(withSettings([mode(2)]), { mainFields: [bw(1)] });
+        expect(natural.profile).not.toHaveProperty("blackAndWhite");
+      });
+
+      it("reads OneTouchWB as recorded, where there's no WBMode", () => {
+        const oneTouch = (id: number): Field => ({ tag: 0x0302, type: "u16", value: [id] });
+        expect(mainNoteRecipe(oneTouch(1)).whiteBalance).toEqual({ oneTouchWB: { id: 1, label: "On" } });
+        expect(mainNoteRecipe(oneTouch(2)).whiteBalance).toEqual({ oneTouchWB: { id: 2, label: "On (Preset)" } });
+        expect(mainNoteRecipe(oneTouch(1), wbMode(1, 0)).whiteBalance).toEqual({ mode: { id: 0x0100, label: "Auto" } });
+      });
+
+      it("reads the scene mode, which isn't a picture setting", () => {
+        const scene = (id: number): Field => ({ tag: 0x0403, type: "u16", value: [id] });
+        const portrait = mainNoteRecipe(scene(4));
+        expect(portrait.exposure.sceneMode).toEqual({ id: 4, label: "Portrait" });
+        expect(portrait.profile.kind).toBe("unknown");
+        // The E-300 and the compacts with CameraSettings record it there, under other IDs.
+        const landscape: Field = { tag: 0x0509, type: "u16", value: [10] };
+        const e300 = recipeFor(settings(landscape), { ...olymp, model: "E-300" });
+        expect(e300.exposure.sceneMode).toEqual({ id: 10, label: "Landscape" });
+        // Newer bodies record one in CameraSettings too, which isn't read.
+        expect(recipeFor(withSettings([mode(2), landscape])).exposure.sceneMode).toBeUndefined();
+      });
     });
   });
 

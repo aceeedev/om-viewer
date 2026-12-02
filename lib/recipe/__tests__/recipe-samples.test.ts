@@ -134,6 +134,8 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     /** The contrast or sharpness the E-10, E-20 and some older compacts write in the main maker note. */
     const mainContrast = () => printedMain("Contrast", 0x1029);
     const mainSharpness = () => printedMain("Sharpness", 0x100f);
+    /** Whether black and white mode was on; every camera with an "OLYMP" maker note records it. */
+    const blackAndWhite = () => printedMain("BWMode", 0x0203) === "On";
     /** The value of whichever of these tag names this exiftool version uses. */
     const printedAny = (names: string[]): string => {
       const tag = section.find((t) => names.some((name) => t.key === `Olympus:${name}`));
@@ -153,8 +155,9 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     it("picture mode and profile kind", () => {
       if (printedIfAny("PictureMode") === undefined) {
         // A camera without picture modes: picture settings if it can change any in CameraSettings,
-        // or records contrast or sharpness in the main maker note.
-        const settings = cameraSettingsSettable() || mainContrast() !== undefined || mainSharpness() !== undefined;
+        // records contrast or sharpness in the main maker note, or was in black and white mode.
+        const settings =
+          cameraSettingsSettable() || mainContrast() !== undefined || mainSharpness() !== undefined || blackAndWhite();
         expect(recipe.profile.kind).toBe(settings ? "pictureSettings" : "unknown");
         expect(recipe.profile.mode).toEqual({ id: -1, label: "Unknown" });
         return;
@@ -229,6 +232,7 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
           const fromMain = cameraSettingsSettable() ? undefined : { contrast: mainContrast(), sharpness: mainSharpness() };
           expect(p.contrastLevel?.label).toBe(fromMain?.contrast);
           expect(p.sharpnessLevel?.label).toBe(fromMain?.sharpness);
+          expect(p.blackAndWhite).toBe(blackAndWhite() || undefined);
           break;
         }
         case "unknown":
@@ -236,6 +240,16 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
           expect(p.mode, "unknown picture mode").toEqual({ id: -1, label: "Unknown" });
           break;
       }
+    });
+
+    it("scene mode, on a camera without picture modes", () => {
+      // From the main maker note on older compacts, or CameraSettings on the E-300 and the
+      // compacts with them. Newer bodies record one too, which isn't read.
+      const scene =
+        printedIfAny("PictureMode") === undefined
+          ? (printedMain("SceneMode", 0x0403) ?? printedIfAny("SceneMode"))
+          : undefined;
+      expect(recipe.exposure.sceneMode?.label).toBe(scene);
     });
 
     it("highlight & shadow tone", () => {
@@ -257,6 +271,9 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       const temperature = printedIfAny("WhiteBalanceTemperature");
       const recorded = temperature === undefined || temperature === "Auto" ? undefined : Number(temperature);
       expect(wb.temperature).toBe(kelvin === undefined ? recorded : Number(kelvin));
+      // Older compacts with neither record OneTouchWB, read as it is.
+      const oneTouchWB = (printedMode ?? wbMode) === undefined ? printedMain("OneTouchWB", 0x0302) : undefined;
+      expect(wb.oneTouchWB?.label).toBe(oneTouchWB);
       const keepWarmColor: Record<string, boolean> = { Auto: true, "Auto (Keep Warm Color Off)": false };
       // The E-330 to E-500 write Auto but predate Keep Warm Color.
       expect(wb.keepWarmColor).toBe(header === "OLYMP" ? undefined : keepWarmColor[printed("WhiteBalance2")]);

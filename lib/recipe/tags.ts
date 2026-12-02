@@ -11,10 +11,136 @@
  * CameraSettings values (High for +1 and +2).
  */
 export const MainTag = {
+  /** Every camera with an "OLYMP" maker note writes it, Off unless black and white mode is on. */
+  BWMode: 0x0203,
+  /** Older compacts that don't write WBMode. */
+  OneTouchWB: 0x0302,
+  /** Older compacts; the E-300 and newer bodies write SceneMode in CameraSettings instead. */
+  SceneMode: 0x0403,
   Sharpness: 0x100f,
   WBMode: 0x1015,
   Contrast: 0x1029,
 } as const;
+
+/** BWMode (main 0x0203): 0 is Off and 6 "(none)". */
+export const BW_MODE_ON = 1;
+
+/** OneTouchWB (main 0x0302). */
+export const ONE_TOUCH_WB: Record<number, string> = {
+  0: "Off",
+  1: "On",
+  2: "On (Preset)",
+};
+
+/** SceneMode in the main maker note (0x0403), as older compacts record it. */
+export const MAIN_SCENE_MODES: Record<number, string> = {
+  0: "Normal",
+  1: "Standard",
+  2: "Auto",
+  3: "Intelligent Auto",
+  4: "Portrait",
+  5: "Landscape+Portrait",
+  6: "Landscape",
+  7: "Night Scene",
+  8: "Night+Portrait",
+  9: "Sport",
+  10: "Self Portrait",
+  11: "Indoor",
+  12: "Beach & Snow",
+  13: "Beach",
+  14: "Snow",
+  15: "Self Portrait+Self Timer",
+  16: "Sunset",
+  17: "Cuisine",
+  18: "Documents",
+  19: "Candle",
+  20: "Fireworks",
+  21: "Available Light",
+  22: "Vivid",
+  23: "Underwater Wide1",
+  24: "Underwater Macro",
+  25: "Museum",
+  26: "Behind Glass",
+  27: "Auction",
+  28: "Shoot & Select1",
+  29: "Shoot & Select2",
+  30: "Underwater Wide2",
+  31: "Digital Image Stabilization",
+  32: "Face Portrait",
+  33: "Pet",
+  34: "Smile Shot",
+  35: "Quick Shutter",
+  43: "Hand-held Starlight",
+  100: "Panorama",
+  101: "Magic Filter",
+  103: "HDR",
+};
+
+/** SceneMode in CameraSettings (0x0509), with different IDs from the main maker note's. */
+export const SCENE_MODES: Record<number, string> = {
+  0: "Standard",
+  6: "Auto",
+  7: "Sport",
+  8: "Portrait",
+  9: "Landscape+Portrait",
+  10: "Landscape",
+  11: "Night Scene",
+  12: "Self Portrait",
+  13: "Panorama",
+  14: "2 in 1",
+  15: "Movie",
+  16: "Landscape+Portrait",
+  17: "Night+Portrait",
+  18: "Indoor",
+  19: "Fireworks",
+  20: "Sunset",
+  21: "Beauty Skin",
+  22: "Macro",
+  23: "Super Macro",
+  24: "Food",
+  25: "Documents",
+  26: "Museum",
+  27: "Shoot & Select",
+  28: "Beach & Snow",
+  29: "Self Portrait+Timer", // ExifTool misspells it "Self Protrait+Timer"
+  30: "Candle",
+  31: "Available Light",
+  32: "Behind Glass",
+  33: "My Mode",
+  34: "Pet",
+  35: "Underwater Wide1",
+  36: "Underwater Macro",
+  37: "Shoot & Select1",
+  38: "Shoot & Select2",
+  39: "High Key",
+  40: "Digital Image Stabilization",
+  41: "Auction",
+  42: "Beach",
+  43: "Snow",
+  44: "Underwater Wide2",
+  45: "Low Key",
+  46: "Children",
+  47: "Vivid",
+  48: "Nature Macro",
+  49: "Underwater Snapshot",
+  50: "Shooting Guide",
+  54: "Face Portrait",
+  57: "Bulb",
+  59: "Smile Shot",
+  60: "Quick Shutter",
+  63: "Slow Shutter",
+  64: "Bird Watching",
+  65: "Multiple Exposure",
+  66: "e-Portrait",
+  67: "Soft Background Shot",
+  142: "Hand-held Starlight",
+  154: "HDR",
+  197: "Panning",
+  203: "Light Trails",
+  204: "Backlight HDR",
+  205: "Silent",
+  206: "Multi Focus Shot",
+};
 
 /** Contrast (main 0x1029). */
 export const CONTRAST_LEVELS: Record<number, string> = {

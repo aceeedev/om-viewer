@@ -3,6 +3,7 @@ import {
   ART_FILTER_EFFECTS,
   ART_FILTERS,
   BW_FILTERS,
+  BW_MODE_ON,
   CAMERA_SETTINGS_TAG_NAMES,
   CameraSettingsTag as Tag,
   COLOR_PROFILE_HUES,
@@ -12,18 +13,21 @@ import {
   FILM_GRAIN,
   GRADATION_SELECTION,
   GRADATIONS,
+  MAIN_SCENE_MODES,
   MainTag,
   MODIFIED_SATURATIONS,
   MONOCHROME_COLORS,
   MONOCHROME_FILTERS,
   NOISE_FILTERS,
   NOISE_REDUCTION_BITS,
+  ONE_TOUCH_WB,
   PICTURE_MODE_EFFECTS,
   PICTURE_MODES,
   PICTURE_TONES,
   RAW_DEV_WHITE_BALANCE,
   RAW_DEVELOPMENT2_TAG_NAMES,
   RawDevelopment2Tag as Dev,
+  SCENE_MODES,
   SHARPNESS_LEVELS,
   TONE_LEVEL_TYPES,
   WB_MODES,
@@ -84,6 +88,7 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
       exposureCompensation: exif.exposureCompensation,
       dateTimeOriginal: exif.dateTimeOriginal,
       offsetTimeOriginal: exif.offsetTimeOriginal,
+      sceneMode: readSceneMode(cs, main),
     },
     camera: {
       make: exif.make,
@@ -163,6 +168,11 @@ function readProfile(
 
   if (id === -1) {
     const settings = readPictureSettings(cs, gradation, model) ?? readMainNoteSettings(main, mode);
+    // Black and white mode turns the shot monochrome whatever else is set, so it's a setting of
+    // its own, even on a camera that records no others.
+    if (int(main, MainTag.BWMode) === BW_MODE_ON) {
+      return { ...(settings ?? { kind: "pictureSettings", mode }), blackAndWhite: true };
+    }
     if (settings) return settings;
   }
 
@@ -310,11 +320,18 @@ function readGradation(cs: Ifd): Gradation | undefined {
     : base;
 }
 
-/** From CameraSettings, or from the main maker note's WBMode on a camera without them (the E-10). */
+/**
+ * From CameraSettings, or on a camera without them from the main maker note: WBMode on the E-10,
+ * E-20 and some older compacts, or OneTouchWB on the others.
+ */
 function readWhiteBalance(cs: Ifd, main: Ifd, hasKeepWarmColor: boolean): WhiteBalance {
   const mode = int(cs, Tag.WhiteBalance2);
-  const wbMode = ints(main, MainTag.WBMode);
-  if (mode === undefined && wbMode) return readWBMode(wbMode);
+  if (mode === undefined) {
+    const wbMode = ints(main, MainTag.WBMode);
+    if (wbMode) return readWBMode(wbMode);
+    const oneTouchWB = int(main, MainTag.OneTouchWB);
+    if (oneTouchWB !== undefined) return { oneTouchWB: choice(oneTouchWB, ONE_TOUCH_WB) };
+  }
   const temperature = int(cs, Tag.WhiteBalanceTemperature);
   return {
     mode: choice(mode, WHITE_BALANCE_MODES),
@@ -374,6 +391,16 @@ function readProcessing(cs: Ifd, gradation: Gradation | undefined): Processing {
     contrastSetting: rangedAt(ints(cs, Tag.ContrastSetting)),
     sharpnessSetting: rangedAt(ints(cs, Tag.SharpnessSetting)),
   };
+}
+
+/**
+ * The scene mode of a camera without picture modes: older compacts record it in the main maker
+ * note, the E-300 and the compacts with CameraSettings there. Newer bodies record one in
+ * CameraSettings too, which isn't read yet.
+ */
+function readSceneMode(cs: Ifd, main: Ifd): Choice | undefined {
+  if (int(cs, Tag.PictureMode) !== undefined) return undefined;
+  return choice(int(main, MainTag.SceneMode), MAIN_SCENE_MODES) ?? choice(int(cs, Tag.SceneMode), SCENE_MODES);
 }
 
 // ---- camera ------------------------------------------------------------------
