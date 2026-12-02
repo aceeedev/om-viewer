@@ -223,6 +223,7 @@ export function profileSections(profile: Profile): Section[] {
         {
           title: "Picture settings",
           rows: rows(
+            profile.blackAndWhite ? { label: "Black & white", value: "On" } : undefined,
             saturationRow(profile.saturation),
             choice("Modified saturation", profile.modifiedSaturation),
             ranged("Contrast", profile.contrast),
@@ -256,6 +257,10 @@ export function fullSections(recipe: Recipe): Section[] {
   const profileHasGradation = ["standard", "monotone", "pictureSettings"].includes(profile.kind);
   // Without picture modes, the camera's own saturation, contrast and sharpness are the profile.
   const noPictureModes = profile.kind === "pictureSettings";
+  // CameraSettings record a color temperature, 0 for auto. Cameras without them (the E-10, E-20
+  // and most older compacts) record none, so only a preset gives one ("6500K").
+  const temperatureRecorded =
+    recipe.rawBlock === "cameraSettings" ? Boolean(wb.mode || wb.temperature) : Boolean(wb.temperature);
 
   const sections: Section[] = [
     {
@@ -269,12 +274,12 @@ export function fullSections(recipe: Recipe): Section[] {
       rows: rows(
         choice("Mode", wb.mode),
         wb.keepWarmColor === undefined ? undefined : { label: "Keep Warm Color", value: fmt.onOff(wb.keepWarmColor) },
-        // Only with a recorded mode: the E-10, E-20 and older compacts record neither here.
-        wb.mode || wb.temperature
+        temperatureRecorded
           ? { label: "Color temperature", value: wb.temperature ? `${wb.temperature} K` : "Auto" }
           : undefined,
         ranged("Fine-tune, amber (+) / blue (−)", wb.fineTune?.amber),
         ranged("Fine-tune, green (+) / magenta (−)", wb.fineTune?.green),
+        choice("One-touch WB", wb.oneTouchWB),
       ),
     },
     {
@@ -300,6 +305,7 @@ export function fullSections(recipe: Recipe): Section[] {
     {
       title: "Exposure",
       rows: rows(
+        choice("Scene mode", ex.sceneMode),
         ex.exposureTime === undefined ? undefined : { label: "Shutter speed", value: fmt.shutterSpeed(ex.exposureTime) },
         ex.fNumber === undefined ? undefined : { label: "Aperture", value: fmt.aperture(ex.fNumber) },
         ex.iso === undefined ? undefined : { label: "ISO", value: String(ex.iso) },

@@ -94,14 +94,16 @@ export function MonotonePanel({ profile, recipe }: { profile: MonotoneProfile; r
 
 /**
  * Cameras without picture modes (the E-1, E-300 and some compacts): their own saturation, contrast
- * and sharpness, with saturation by its step names on the E-1 (CS0 to CS4).
+ * and sharpness, with saturation by its step names on the E-1 (CS0 to CS4). The E-10, E-20 and
+ * some older compacts record contrast and sharpness by name only, with no range for a slider.
  */
 export function PictureSettingsPanel({ profile, recipe }: { profile: PictureSettingsProfile; recipe: Recipe }) {
-  const { saturation, modifiedSaturation } = profile;
+  const { saturation, modifiedSaturation, sharpnessLevel, contrastLevel } = profile;
   return (
     <PanelRow unverified={gradationUnverified(profile.gradation) || fineTuneUnverified(recipe.whiteBalance)}>
       <ToneCurvePanel tone={recipe.tone} />
       <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
+        {profile.blackAndWhite && <TextRow label="Black & White" value="On" />}
         {saturation && "label" in saturation ? (
           <NamedStepSlider label="Saturation" setting={saturation} names={E1_SATURATIONS} />
         ) : (
@@ -109,7 +111,9 @@ export function PictureSettingsPanel({ profile, recipe }: { profile: PictureSett
         )}
         {modifiedSaturation && <TextRow label="Modified Saturation" value={modifiedSaturation.label} />}
         <SettingSlider label="Sharpness" setting={profile.sharpness} />
+        {sharpnessLevel && <TextRow label="Sharpness" value={sharpnessLevel.label} />}
         <SettingSlider label="Contrast" setting={profile.contrast} />
+        {contrastLevel && <TextRow label="Contrast" value={contrastLevel.label} />}
         <NamedStepSlider label="Gradation" setting={gradationSetting(profile.gradation)} names={GRADATIONS} />
         <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
       </WhiteBalanceAndSliders>
