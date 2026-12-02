@@ -190,6 +190,8 @@ export const WHITE_BALANCE_MODES: Record<number, string> = {
   36: "White Fluorescent",
   48: "3600K (Tungsten light-like)",
   67: "Underwater",
+  // The TG-6 and TG-7's shallow-water preset, which ExifTool doesn't name; OM Workspace's name (issue #49).
+  68: "Underwater: Shallow",
   256: "One Touch WB 1",
   257: "One Touch WB 2",
   258: "One Touch WB 3",
