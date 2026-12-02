@@ -16,6 +16,7 @@ import { buildRecipe, type Recipe } from "@/lib/recipe";
 import { SAMPLES_DIR, sampleFiles } from "@/lib/test-utils/samples";
 import { FullView } from "../full-view";
 import { LoadError, RecipeViewer, recipeToShow, SettingsSwitch } from "../recipe-viewer";
+import { recipeText } from "../recipe-text";
 import { editedNote, profileName, profileSections } from "../sections";
 import { SimpleView } from "../simple-view";
 import { DIMMED_TEXT } from "../simple/panel-column";
@@ -117,15 +118,24 @@ function e1Recipe(): Recipe {
 }
 
 /**
- * An E-10 shot: an "OLYMP" maker note with only main-IFD tags, as the E-10, E-20 and older compacts
- * write it, so no picture mode, white balance or CameraSettings block.
+ * A shot with an "OLYMP" maker note of only main-IFD tags and no CameraSettings block, as the E-10,
+ * E-20 and most older compacts write it. Quality (0x0201) and then `main`.
  */
-function e10Recipe(): Recipe {
-  const makerNote = buildMakerNote("OLYMP", [{ tag: 0x0201, type: "u16", value: [2] }], false);
-  const result = parseJpeg(buildOmJpeg({ header: "OLYMP", le: false, model: "E-10", makerNote }));
+function mainNoteRecipe(model: string, ...main: Field[]): Recipe {
+  const makerNote = buildMakerNote("OLYMP", [{ tag: 0x0201, type: "u16", value: [2] }, ...main], false);
+  const result = parseJpeg(buildOmJpeg({ header: "OLYMP", le: false, model, makerNote }));
   if (!result.ok) throw new Error(result.error.message);
   return buildRecipe(result.metadata);
 }
+
+/** An E-10 shot that records nothing else: no picture mode, settings or white balance. */
+const e10Recipe = () => mainNoteRecipe("E-10");
+
+/** Main maker-note settings: Contrast (0 High, 1 Normal, 2 Low) and Sharpness (0 Normal, 1 Hard, 2 Soft). */
+const mainContrast = (id: number): Field => ({ tag: 0x1029, type: "u16", value: [id] });
+const mainSharpness = (id: number): Field => ({ tag: 0x100f, type: "u16", value: [id] });
+/** WBMode: the kind (1 Auto, 2 preset, 3 One-touch) and which one ("2 7" is 6500K). */
+const wbMode = (kind: number, which: number): Field => ({ tag: 0x1015, type: "u16", value: [kind, which] });
 
 /** The settings for a picture mode ID, or "art" for an art-filter photo. */
 const modeSettings = (id: number | "art"): Field[] => (id === "art" ? art : [mode(id)]);
@@ -305,16 +315,61 @@ describe("SimpleView", () => {
     expect(t).toContain("isn't recognized");
   });
 
-  it("says a camera without picture modes doesn't record one, with nothing more in Full details", () => {
+  it("says a camera without picture modes doesn't record one, and lists its main maker note in Full details", () => {
     const recipe = e10Recipe();
-    expect(recipe.raw).toEqual([]);
     const t = text(<SimpleView recipe={recipe} />);
-    expect(t).toMatch(/^ Picture mode Not recorded This camera doesn't record a picture mode\. Settings Exposure Comp/);
+    expect(t).toMatch(
+      /^ Picture mode Not recorded This camera doesn't record a picture mode\. Switch to Full details to see every value the camera recorded\. Settings Exposure Comp/,
+    );
     expect(t).not.toContain("isn't recognized");
-    expect(t).not.toContain("Full details"); // its raw table would be empty
     const full = text(<FullView recipe={recipe} />);
     expect(full).toContain("Picture mode Mode Not recorded");
     expect(full).not.toContain("White balance"); // not even "Color temperature Auto"
+    expect(full).toContain("All maker-note values (1) Every entry in the camera's main maker-note block, as stored.");
+    expect(full).toContain("0x0201 Quality int16u 2");
+  });
+
+  it("shows the E-10's contrast, sharpness and white balance by name, in Full details and as text too", () => {
+    const recipe = mainNoteRecipe("E-10", mainContrast(0), mainSharpness(2), wbMode(2, 7));
+    const t = text(<SimpleView recipe={recipe} />);
+    expect(t).toContain("Picture settings This camera has no picture modes.");
+    expect(t).toContain("Settings White Balance 6500K Sharpness Soft Contrast High Exposure Comp");
+    const full = text(<FullView recipe={recipe} />);
+    expect(full).toContain("Picture settings Contrast High Sharpness Soft");
+    expect(full).toContain("White balance Mode 6500K Color temperature 6500 K Exposure");
+    expect(recipeText(recipe).split("\n").slice(1)).toEqual([
+      "Contrast: High",
+      "Sharpness: Soft",
+      "White Balance: 6500K",
+      "Exposure Compensation: -0.7",
+    ]);
+  });
+
+  it("gives an older camera's white balance a color temperature only when a preset sets one", () => {
+    // Without CameraSettings there's no temperature tag, so One-touch and Auto have none to show.
+    for (const [kind, which, mode] of [[3, 0, "One-touch"], [1, 0, "Auto"]] as const) {
+      const full = text(<FullView recipe={mainNoteRecipe("E-10", mainContrast(1), wbMode(kind, which))} />);
+      expect(full).toContain(`White balance Mode ${mode} Exposure`);
+    }
+  });
+
+  it("shows black and white mode when it's on, in Full details and as text too", () => {
+    const recipe = mainNoteRecipe("E-10", { tag: 0x0203, type: "u16", value: [1] }, mainContrast(1));
+    expect(text(<SimpleView recipe={recipe} />)).toContain("Settings Black & White On Contrast Normal");
+    expect(text(<FullView recipe={recipe} />)).toContain("Picture settings Black & white On Contrast Normal");
+    expect(recipeText(recipe)).toContain("\nBlack & White: On\nContrast: Normal\n");
+  });
+
+  it("keeps an older compact's scene mode and one-touch white balance to Full details", () => {
+    const portrait: Field = { tag: 0x0403, type: "u16", value: [4] };
+    const oneTouchOn: Field = { tag: 0x0302, type: "u16", value: [1] };
+    const recipe = mainNoteRecipe("FE-120", portrait, oneTouchOn);
+    const t = text(<SimpleView recipe={recipe} />);
+    expect(t).toContain("Picture mode Not recorded");
+    expect(t).not.toMatch(/Portrait|One-touch/);
+    const full = text(<FullView recipe={recipe} />);
+    expect(full).toContain("White balance One-touch WB On Exposure Scene mode Portrait Shutter speed");
+    expect(recipeText(recipe)).not.toMatch(/Portrait|One-touch/);
   });
 
   it("shows Color Creator as a hue ring, pointing at the hue out to its saturation", () => {

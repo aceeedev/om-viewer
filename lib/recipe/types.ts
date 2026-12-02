@@ -103,6 +103,9 @@ export interface ArtProfile {
  * A camera without picture modes (the E-1, E-300 and some compacts of the time): its own
  * saturation, contrast and sharpness settings, and Gradation where it has one. Settings the camera
  * can't change (stored with no range) are left out. `mode` is always the missing picture mode.
+ *
+ * The E-10, E-20 and some older compacts record only contrast and sharpness, by name, in the main
+ * maker note: `contrastLevel` and `sharpnessLevel` in place of the ranged settings.
  */
 export interface PictureSettingsProfile extends ProfileBase {
   kind: "pictureSettings";
@@ -111,6 +114,15 @@ export interface PictureSettingsProfile extends ProfileBase {
   /** The E-1's color modes (CM1 to CM4), when one is set. */
   modifiedSaturation?: Choice;
   gradation?: Gradation;
+  /** High, Normal or Low. How many steps the camera has isn't recorded, so it has no range. */
+  contrastLevel?: Choice;
+  /** Hard, Normal or Soft, with no range for the same reason. */
+  sharpnessLevel?: Choice;
+  /**
+   * True when the camera's black and white mode was on. Every camera of the time records it, so
+   * it's left out when off.
+   */
+  blackAndWhite?: boolean;
 }
 
 export interface UnknownProfile {
@@ -140,6 +152,11 @@ export interface WhiteBalance {
   temperature?: number;
   /** The white balance compensation, in steps along the camera's two axes. */
   fineTune?: WhiteBalanceFineTune;
+  /**
+   * OneTouchWB, as older compacts without a white balance mode record it: Off, On or "On
+   * (Preset)". What On means isn't known, so it isn't read as the mode.
+   */
+  oneTouchWB?: Choice;
 }
 
 export interface WhiteBalanceFineTune {
@@ -174,6 +191,8 @@ export interface Exposure {
   exposureCompensation?: number;
   dateTimeOriginal?: string;
   offsetTimeOriginal?: string;
+  /** On a camera without picture modes (the E-300 and older compacts), from the maker note. */
+  sceneMode?: Choice;
 }
 
 export interface Camera {
@@ -223,6 +242,8 @@ export interface Recipe {
    */
   developed?: DevelopedRecipe;
   raw: RawSetting[];
+  /** The block `raw` lists: CameraSettings, or on a camera without them (the E-10) the main maker-note IFD. */
+  rawBlock: "cameraSettings" | "main";
 }
 
 /**

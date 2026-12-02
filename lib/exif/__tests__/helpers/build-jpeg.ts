@@ -278,6 +278,8 @@ export interface OmJpegOptions {
   makerNoteLe?: boolean;
   subIfdAs?: "ifd" | "long" | "embedded";
   cameraSettings?: Field[];
+  /** Fields to add to the main maker-note IFD, e.g. Contrast (0x1029), which the E-1 writes there too. */
+  mainFields?: Field[];
   /** A RawDevelopment block (0x2030) to add to the maker note; none by default. */
   rawDevelopment?: Field[];
   /** A RawDevelopment2 block (0x2031), as OM Workspace exports have; none by default. */
@@ -308,6 +310,7 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
         ...(options.rawDevelopment2
           ? [{ tag: 0x2031, type: "ifd", as: subIfdAs, value: options.rawDevelopment2 } satisfies Field]
           : []),
+        ...(options.mainFields ?? []),
       ],
       options.makerNoteLe ?? le,
       undefined,

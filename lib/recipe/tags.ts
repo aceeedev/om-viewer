@@ -1,8 +1,286 @@
 /**
- * OM System / Olympus CameraSettings tag IDs and value labels.
+ * OM System / Olympus maker-note tag IDs and value labels.
  * Names and labels follow ExifTool (Image::ExifTool::Olympus, v13.50) so output can be
  * cross-checked against it; presentation-friendly wording belongs in the UI layer.
  */
+
+/**
+ * Settings the E-10, E-20 and some older compacts (the C-720UZ, C-5000, X-1, μ-10D to μ-25D and
+ * others) record in the main maker-note IFD, as they have no CameraSettings block (issue #51). The
+ * E-1 and E-300 write Contrast and Sharpness here too, but only as a summary of their
+ * CameraSettings values (High for +1 and +2).
+ */
+export const MainTag = {
+  /** Every camera with an "OLYMP" maker note writes it, Off unless black and white mode is on. */
+  BWMode: 0x0203,
+  /** Older compacts that don't write WBMode. */
+  OneTouchWB: 0x0302,
+  /** Older compacts; the E-300 and newer bodies write SceneMode in CameraSettings instead. */
+  SceneMode: 0x0403,
+  Sharpness: 0x100f,
+  WBMode: 0x1015,
+  Contrast: 0x1029,
+} as const;
+
+/**
+ * ExifTool's names for the main maker-note IFD's tags, for the raw table of a camera without
+ * CameraSettings. 0x0400 and 0x0401 are left out: ExifTool names them only in Epson's raw files,
+ * and the sub-IFD pointers from 0x2010 on because their names depend on how they're stored.
+ */
+export const MAIN_TAG_NAMES: Record<number, string> = {
+  0x0000: "MakerNoteVersion",
+  0x0001: "MinoltaCameraSettingsOld",
+  0x0003: "MinoltaCameraSettings",
+  0x0040: "CompressedImageSize",
+  0x0081: "PreviewImageData",
+  0x0088: "PreviewImageStart",
+  0x0089: "PreviewImageLength",
+  0x0100: "ThumbnailImage",
+  0x0104: "BodyFirmwareVersion",
+  0x0200: "SpecialMode",
+  0x0201: "Quality",
+  0x0202: "Macro",
+  0x0203: "BWMode",
+  0x0204: "DigitalZoom",
+  0x0205: "FocalPlaneDiagonal",
+  0x0206: "LensDistortionParams",
+  0x0207: "CameraType",
+  0x0208: "TextInfo",
+  0x0209: "CameraID",
+  0x020b: "EpsonImageWidth",
+  0x020c: "EpsonImageHeight",
+  0x020d: "EpsonSoftware",
+  0x0280: "PreviewImage",
+  0x0300: "PreCaptureFrames",
+  0x0301: "WhiteBoard",
+  0x0302: "OneTouchWB",
+  0x0303: "WhiteBalanceBracket",
+  0x0304: "WhiteBalanceBias",
+  0x0403: "SceneMode",
+  0x0404: "SerialNumber",
+  0x0405: "Firmware",
+  0x0e00: "PrintIM",
+  0x0f00: "DataDump",
+  0x0f01: "DataDump2",
+  0x0f04: "ZoomedPreviewStart",
+  0x0f05: "ZoomedPreviewLength",
+  0x0f06: "ZoomedPreviewSize",
+  0x1000: "ShutterSpeedValue",
+  0x1001: "ISOValue",
+  0x1002: "ApertureValue",
+  0x1003: "BrightnessValue",
+  0x1004: "FlashMode",
+  0x1005: "FlashDevice",
+  0x1006: "ExposureCompensation",
+  0x1007: "SensorTemperature",
+  0x1008: "LensTemperature",
+  0x1009: "LightCondition",
+  0x100a: "FocusRange",
+  0x100b: "FocusMode",
+  0x100c: "ManualFocusDistance",
+  0x100d: "ZoomStepCount",
+  0x100e: "FocusStepCount",
+  0x100f: "Sharpness",
+  0x1010: "FlashChargeLevel",
+  0x1011: "ColorMatrix",
+  0x1012: "BlackLevel",
+  0x1013: "ColorTemperatureBG",
+  0x1014: "ColorTemperatureRG",
+  0x1015: "WBMode",
+  0x1017: "RedBalance",
+  0x1018: "BlueBalance",
+  0x1019: "ColorMatrixNumber",
+  0x101a: "SerialNumber",
+  0x101b: "ExternalFlashAE1_0",
+  0x101c: "ExternalFlashAE2_0",
+  0x101d: "InternalFlashAE1_0",
+  0x101e: "InternalFlashAE2_0",
+  0x101f: "ExternalFlashAE1",
+  0x1020: "ExternalFlashAE2",
+  0x1021: "InternalFlashAE1",
+  0x1022: "InternalFlashAE2",
+  0x1023: "FlashExposureComp",
+  0x1024: "InternalFlashTable",
+  0x1025: "ExternalFlashGValue",
+  0x1026: "ExternalFlashBounce",
+  0x1027: "ExternalFlashZoom",
+  0x1028: "ExternalFlashMode",
+  0x1029: "Contrast",
+  0x102a: "SharpnessFactor",
+  0x102b: "ColorControl",
+  0x102c: "ValidBits",
+  0x102d: "CoringFilter",
+  0x102e: "OlympusImageWidth",
+  0x102f: "OlympusImageHeight",
+  0x1030: "SceneDetect",
+  0x1031: "SceneArea",
+  0x1033: "SceneDetectData",
+  0x1034: "CompressionRatio",
+  0x1035: "PreviewImageValid",
+  0x1036: "PreviewImageStart",
+  0x1037: "PreviewImageLength",
+  0x1038: "AFResult",
+  0x1039: "CCDScanMode",
+  0x103a: "NoiseReduction",
+  0x103b: "FocusStepInfinity",
+  0x103c: "FocusStepNear",
+  0x103d: "LightValueCenter",
+  0x103e: "LightValuePeriphery",
+  0x103f: "FieldCount",
+};
+
+/** BWMode (main 0x0203): 0 is Off and 6 "(none)". */
+export const BW_MODE_ON = 1;
+
+/** OneTouchWB (main 0x0302). */
+export const ONE_TOUCH_WB: Record<number, string> = {
+  0: "Off",
+  1: "On",
+  2: "On (Preset)",
+};
+
+/** SceneMode in the main maker note (0x0403), as older compacts record it. */
+export const MAIN_SCENE_MODES: Record<number, string> = {
+  0: "Normal",
+  1: "Standard",
+  2: "Auto",
+  3: "Intelligent Auto",
+  4: "Portrait",
+  5: "Landscape+Portrait",
+  6: "Landscape",
+  7: "Night Scene",
+  8: "Night+Portrait",
+  9: "Sport",
+  10: "Self Portrait",
+  11: "Indoor",
+  12: "Beach & Snow",
+  13: "Beach",
+  14: "Snow",
+  15: "Self Portrait+Self Timer",
+  16: "Sunset",
+  17: "Cuisine",
+  18: "Documents",
+  19: "Candle",
+  20: "Fireworks",
+  21: "Available Light",
+  22: "Vivid",
+  23: "Underwater Wide1",
+  24: "Underwater Macro",
+  25: "Museum",
+  26: "Behind Glass",
+  27: "Auction",
+  28: "Shoot & Select1",
+  29: "Shoot & Select2",
+  30: "Underwater Wide2",
+  31: "Digital Image Stabilization",
+  32: "Face Portrait",
+  33: "Pet",
+  34: "Smile Shot",
+  35: "Quick Shutter",
+  43: "Hand-held Starlight",
+  100: "Panorama",
+  101: "Magic Filter",
+  103: "HDR",
+};
+
+/** SceneMode in CameraSettings (0x0509), with different IDs from the main maker note's. */
+export const SCENE_MODES: Record<number, string> = {
+  0: "Standard",
+  6: "Auto",
+  7: "Sport",
+  8: "Portrait",
+  9: "Landscape+Portrait",
+  10: "Landscape",
+  11: "Night Scene",
+  12: "Self Portrait",
+  13: "Panorama",
+  14: "2 in 1",
+  15: "Movie",
+  16: "Landscape+Portrait",
+  17: "Night+Portrait",
+  18: "Indoor",
+  19: "Fireworks",
+  20: "Sunset",
+  21: "Beauty Skin",
+  22: "Macro",
+  23: "Super Macro",
+  24: "Food",
+  25: "Documents",
+  26: "Museum",
+  27: "Shoot & Select",
+  28: "Beach & Snow",
+  29: "Self Portrait+Timer", // ExifTool misspells it "Self Protrait+Timer"
+  30: "Candle",
+  31: "Available Light",
+  32: "Behind Glass",
+  33: "My Mode",
+  34: "Pet",
+  35: "Underwater Wide1",
+  36: "Underwater Macro",
+  37: "Shoot & Select1",
+  38: "Shoot & Select2",
+  39: "High Key",
+  40: "Digital Image Stabilization",
+  41: "Auction",
+  42: "Beach",
+  43: "Snow",
+  44: "Underwater Wide2",
+  45: "Low Key",
+  46: "Children",
+  47: "Vivid",
+  48: "Nature Macro",
+  49: "Underwater Snapshot",
+  50: "Shooting Guide",
+  54: "Face Portrait",
+  57: "Bulb",
+  59: "Smile Shot",
+  60: "Quick Shutter",
+  63: "Slow Shutter",
+  64: "Bird Watching",
+  65: "Multiple Exposure",
+  66: "e-Portrait",
+  67: "Soft Background Shot",
+  142: "Hand-held Starlight",
+  154: "HDR",
+  197: "Panning",
+  203: "Light Trails",
+  204: "Backlight HDR",
+  205: "Silent",
+  206: "Multi Focus Shot",
+};
+
+/** Contrast (main 0x1029). */
+export const CONTRAST_LEVELS: Record<number, string> = {
+  0: "High",
+  1: "Normal",
+  2: "Low",
+};
+
+/** Sharpness (main 0x100f). */
+export const SHARPNESS_LEVELS: Record<number, string> = {
+  0: "Normal",
+  1: "Hard",
+  2: "Soft",
+};
+
+/**
+ * WBMode (main 0x1015), keyed by its values as ExifTool does: the kind (1 Auto, 2 a preset, 3
+ * One-touch), then which one.
+ */
+export const WB_MODES: Record<string, string> = {
+  "1": "Auto",
+  "1 0": "Auto",
+  "1 2": "Auto (2)",
+  "1 4": "Auto (4)",
+  "2 2": "3000 Kelvin",
+  "2 3": "3700 Kelvin",
+  "2 4": "4000 Kelvin",
+  "2 5": "4500 Kelvin",
+  "2 6": "5500 Kelvin",
+  "2 7": "6500 Kelvin",
+  "2 8": "7500 Kelvin",
+  "3 0": "One-touch",
+};
 
 export const CameraSettingsTag = {
   WhiteBalance2: 0x0500,

@@ -12,10 +12,16 @@ export function FullView({ recipe, developed = false }: { recipe: Recipe; develo
       {fullSections(recipe).map((section, i) => (
         <SettingsTable key={`${i}-${section.title}`} section={section} />
       ))}
-      <RawTable raw={recipe.raw} block={developed ? "OM Workspace's RawDevelopment2" : "the camera's CameraSettings"} />
+      <RawTable raw={recipe.raw} block={developed ? "OM Workspace's RawDevelopment2" : CAMERA_BLOCKS[recipe.rawBlock]} />
     </div>
   );
 }
+
+/** The camera's maker-note block the raw table lists, for "Every entry in … maker-note block". */
+const CAMERA_BLOCKS: Record<Recipe["rawBlock"], string> = {
+  cameraSettings: "the camera's CameraSettings",
+  main: "the camera's main",
+};
 
 /** The raw maker-note values, in a card that opens and closes; closed to start with. */
 function RawTable({ raw, block }: { raw: RawSetting[]; block: string }) {

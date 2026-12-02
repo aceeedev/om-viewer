@@ -204,6 +204,110 @@ describe("buildRecipe on synthetic maker notes", () => {
       const az1 = recipeFor(settings(noRange(0x0503), noRange(0x0505), noRange(0x0506)), olymp);
       expect(az1.profile).toEqual({ kind: "unknown", mode: { id: -1, label: "Unknown" } });
     });
+
+    describe("that records its settings in the main maker note", () => {
+      /** A photo with only main maker-note tags and no CameraSettings, as the E-10 writes it. */
+      const mainNoteRecipe = (...main: Field[]): Recipe => {
+        const makerNote = buildMakerNote("OLYMP", [{ tag: 0x0201, type: "u16", value: [2] }, ...main], false);
+        const result = parseJpeg(buildOmJpeg({ header: "OLYMP", le: false, model: "E-10", makerNote }));
+        if (!result.ok) throw new Error(result.error.message);
+        return buildRecipe(result.metadata);
+      };
+      const contrast = (id: number): Field => ({ tag: 0x1029, type: "u16", value: [id] });
+      const sharpness = (id: number): Field => ({ tag: 0x100f, type: "u16", value: [id] });
+      const wbMode = (...values: number[]): Field => ({ tag: 0x1015, type: "u16", value: values });
+
+      it("reads its contrast and sharpness by name, with no range", () => {
+        const recipe = mainNoteRecipe(contrast(0), sharpness(2));
+        expect(recipe.profile).toEqual({
+          kind: "pictureSettings",
+          mode: { id: -1, label: "Unknown" },
+          contrastLevel: { id: 0, label: "High" },
+          sharpnessLevel: { id: 2, label: "Soft" },
+        });
+        const one = mainNoteRecipe(sharpness(1)); // the C-2500L records only sharpness
+        expect(one.profile).toMatchObject({ contrastLevel: undefined, sharpnessLevel: { label: "Hard" } });
+        expect(mainNoteRecipe(contrast(7)).profile).toMatchObject({ contrastLevel: { id: 7, label: "Unknown (7)" } });
+      });
+
+      it("reads white balance from WBMode, naming a preset by its temperature", () => {
+        const wb = (...values: number[]) => mainNoteRecipe(contrast(1), wbMode(...values)).whiteBalance;
+        expect(wb(2, 7)).toEqual({ mode: { id: 0x0207, label: "6500K" }, temperature: 6500 });
+        expect(wb(1, 0)).toEqual({ mode: { id: 0x0100, label: "Auto" } });
+        expect(wb(1, 4)).toEqual({ mode: { id: 0x0104, label: "Auto (4)" } });
+        expect(wb(3, 0)).toEqual({ mode: { id: 0x0300, label: "One-touch" } });
+        // The C-160 and D-390 write "1 1", which ExifTool doesn't name either.
+        expect(wb(1, 1)).toEqual({ mode: { id: 0x0101, label: "Unknown (1 1)" } });
+      });
+
+      it("has no picture settings without contrast or sharpness", () => {
+        const recipe = mainNoteRecipe(wbMode(1, 0));
+        expect(recipe.profile).toEqual({ kind: "unknown", mode: { id: -1, label: "Unknown" } });
+        expect(recipe.whiteBalance.mode?.label).toBe("Auto");
+        expect(mainNoteRecipe().whiteBalance).toEqual({
+          mode: undefined,
+          keepWarmColor: undefined,
+          temperature: undefined,
+          fineTune: undefined,
+        });
+      });
+
+      it("prefers CameraSettings, where the E-1 writes the same settings in finer steps", () => {
+        // The E-1 also writes Contrast and Sharpness in the main maker note, as High for +1 and +2.
+        const recipe = recipeFor(settings({ tag: 0x0505, type: "s16", value: [2, -2, 2] }), {
+          ...olymp,
+          model: "E-1",
+          mainFields: [contrast(0), sharpness(0), wbMode(2, 2)],
+        });
+        expect(recipe.profile).toMatchObject({ kind: "pictureSettings", contrast: { value: 2 } });
+        expect(recipe.profile).not.toHaveProperty("contrastLevel");
+        expect(recipe.profile).not.toHaveProperty("sharpnessLevel");
+        expect(recipe.whiteBalance.mode).toEqual({ id: 0, label: "Auto" }); // WhiteBalance2, not WBMode
+      });
+
+      it("reads black and white mode only when it's on, even with no other settings", () => {
+        const bw = (id: number): Field => ({ tag: 0x0203, type: "u16", value: [id] });
+        expect(mainNoteRecipe(contrast(1), bw(1)).profile).toMatchObject({
+          contrastLevel: { label: "Normal" },
+          blackAndWhite: true,
+        });
+        expect(mainNoteRecipe(bw(1)).profile).toEqual({
+          kind: "pictureSettings",
+          mode: { id: -1, label: "Unknown" },
+          blackAndWhite: true,
+        });
+        // Off, and "(none)" on some compacts.
+        for (const off of [0, 6]) {
+          expect(mainNoteRecipe(contrast(1), bw(off)).profile).not.toHaveProperty("blackAndWhite");
+          expect(mainNoteRecipe(bw(off)).profile.kind).toBe("unknown");
+        }
+        // With CameraSettings too, as the E-1 has, but not on a camera with picture modes.
+        const e1 = recipeFor(settings(), { ...olymp, model: "E-1", mainFields: [bw(1)] });
+        expect(e1.profile).toMatchObject({ contrast: { value: -1 }, blackAndWhite: true });
+        const natural = recipeFor(withSettings([mode(2)]), { mainFields: [bw(1)] });
+        expect(natural.profile).not.toHaveProperty("blackAndWhite");
+      });
+
+      it("reads OneTouchWB as recorded, where there's no WBMode", () => {
+        const oneTouch = (id: number): Field => ({ tag: 0x0302, type: "u16", value: [id] });
+        expect(mainNoteRecipe(oneTouch(1)).whiteBalance).toEqual({ oneTouchWB: { id: 1, label: "On" } });
+        expect(mainNoteRecipe(oneTouch(2)).whiteBalance).toEqual({ oneTouchWB: { id: 2, label: "On (Preset)" } });
+        expect(mainNoteRecipe(oneTouch(1), wbMode(1, 0)).whiteBalance).toEqual({ mode: { id: 0x0100, label: "Auto" } });
+      });
+
+      it("reads the scene mode, which isn't a picture setting", () => {
+        const scene = (id: number): Field => ({ tag: 0x0403, type: "u16", value: [id] });
+        const portrait = mainNoteRecipe(scene(4));
+        expect(portrait.exposure.sceneMode).toEqual({ id: 4, label: "Portrait" });
+        expect(portrait.profile.kind).toBe("unknown");
+        // The E-300 and the compacts with CameraSettings record it there, under other IDs.
+        const landscape: Field = { tag: 0x0509, type: "u16", value: [10] };
+        const e300 = recipeFor(settings(landscape), { ...olymp, model: "E-300" });
+        expect(e300.exposure.sceneMode).toEqual({ id: 10, label: "Landscape" });
+        // Newer bodies record one in CameraSettings too, which isn't read.
+        expect(recipeFor(withSettings([mode(2), landscape])).exposure.sceneMode).toBeUndefined();
+      });
+    });
   });
 
   it("gives i-Enhance its effect and other standard modes none", () => {
@@ -301,7 +405,9 @@ describe("buildRecipe on synthetic maker notes", () => {
     const recipe = buildRecipe(result.metadata);
     expect(recipe.profile).toEqual({ kind: "unknown", mode: { id: -1, label: "Unknown" } });
     expect(recipe.tone).toEqual({});
-    expect(recipe.raw).toEqual([]);
+    // The raw table lists the main maker note instead.
+    expect(recipe.rawBlock).toBe("main");
+    expect(recipe.raw.map((r) => [r.id, r.name, r.display])).toEqual([["0x0209", "CameraID", "OM SYSTEM CAMERA"]]);
     expect(recipe.camera.model).toBe("PEN");
     expect(recipe.lens.model).toBe("OM 14-42mm F3.5-5.6 III");
   });

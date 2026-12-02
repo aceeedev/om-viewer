@@ -18,6 +18,7 @@ function recipe(profile: Profile, overrides: Partial<Recipe> = {}): Recipe {
     camera: { make: "OM Digital Solutions", model: "PEN" },
     lens: {},
     raw: [],
+    rawBlock: "cameraSettings",
     ...overrides,
   };
 }
@@ -59,6 +60,7 @@ const LABELS = [
   "Sharpness",
   "Gradation",
   "Modified Saturation",
+  "Black & White",
   "Art Filter",
   "White Balance",
   "Exposure Compensation",
@@ -259,6 +261,36 @@ describe("recipeText", () => {
         "Contrast: +1",
         "Sharpness: -3",
         "White Balance: One Touch WB 1",
+      ].join("\n"),
+    );
+    expectPlainRecipe(text);
+  });
+
+  it("writes the E-10's settings by name and black and white mode when it's on, but not its scene mode", () => {
+    const text = recipeText(
+      recipe(
+        {
+          kind: "pictureSettings",
+          mode: { id: -1, label: "Unknown" },
+          blackAndWhite: true,
+          contrastLevel: { id: 0, label: "High" },
+          sharpnessLevel: { id: 2, label: "Soft" },
+        },
+        {
+          camera: { make: "OLYMPUS OPTICAL CO.,LTD", model: "E-10" },
+          whiteBalance: { mode: { id: 0x0207, label: "6500K" }, temperature: 6500 },
+          exposure: { sceneMode: { id: 4, label: "Portrait" } },
+          rawBlock: "main",
+        },
+      ),
+    );
+    expect(text).toBe(
+      [
+        "OLYMPUS E-10 · Picture settings",
+        "Black & White: On",
+        "Contrast: High",
+        "Sharpness: Soft",
+        "White Balance: 6500K",
       ].join("\n"),
     );
     expectPlainRecipe(text);

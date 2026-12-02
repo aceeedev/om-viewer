@@ -135,13 +135,17 @@ function profileLines(profile: Profile): { screen: Line[]; settings: Line[] } {
         ],
       };
     case "pictureSettings": {
-      const { saturation, modifiedSaturation } = profile;
+      const { saturation, modifiedSaturation, contrastLevel, sharpnessLevel } = profile;
       return {
         screen: [],
         settings: [
+          profile.blackAndWhite ? ["Black & White", "On"] : undefined,
           saturation && "label" in saturation ? namedStep("Saturation", saturation) : slider("Saturation", saturation),
           modifiedSaturation && ["Modified Saturation", modifiedSaturation.label],
           ...picture(profile),
+          // By name on the E-10, E-20 and some older compacts, which record no range.
+          contrastLevel && ["Contrast", contrastLevel.label],
+          sharpnessLevel && ["Sharpness", sharpnessLevel.label],
           namedStep("Gradation", profile.gradation),
         ],
       };

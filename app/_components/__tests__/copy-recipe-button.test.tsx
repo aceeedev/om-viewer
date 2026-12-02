@@ -16,6 +16,7 @@ const recipe: Recipe = {
   camera: { make: "OM Digital Solutions", model: "PEN" },
   lens: {},
   raw: [],
+  rawBlock: "cameraSettings",
 };
 
 describe("copyText", () => {
