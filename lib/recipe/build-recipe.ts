@@ -51,8 +51,16 @@ import type {
   WhiteBalanceFineTune,
 } from "./types";
 
-const EQUIPMENT_CAMERA_TYPE = 0x0100;
-const EQUIPMENT_LENS_MODEL = 0x0203;
+/** Equipment tags, by ExifTool's names. */
+const Equipment = {
+  CameraType: 0x0100,
+  SerialNumber: 0x0101,
+  InternalSerialNumber: 0x0102,
+  LensSerialNumber: 0x0202,
+  LensModel: 0x0203,
+  ExtenderSerialNumber: 0x0302,
+  FlashSerialNumber: 0x1003,
+} as const;
 
 const SHADING_RANGE = { min: -5, max: 5 };
 
@@ -98,10 +106,19 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
       model: exif.model,
       firmware: firmware ? exif.software : undefined,
       software,
-      cameraType: entryText(equipment.get(EQUIPMENT_CAMERA_TYPE))?.trim() || undefined,
+      cameraType: entryText(equipment.get(Equipment.CameraType))?.trim() || undefined,
+      serialNumber:
+        serial(equipment.get(Equipment.SerialNumber)) ??
+        serial(main.get(MainTag.SerialNumber)) ??
+        serial(main.get(MainTag.OldSerialNumber)) ??
+        serialText(exif.bodySerialNumber),
+      internalSerialNumber: serial(equipment.get(Equipment.InternalSerialNumber)),
+      flashSerialNumber: serial(equipment.get(Equipment.FlashSerialNumber)),
     },
     lens: {
-      model: exif.lensModel ?? (entryText(equipment.get(EQUIPMENT_LENS_MODEL))?.trim() || undefined),
+      model: exif.lensModel ?? (entryText(equipment.get(Equipment.LensModel))?.trim() || undefined),
+      serialNumber: serial(equipment.get(Equipment.LensSerialNumber)) ?? serialText(exif.lensSerialNumber),
+      extenderSerialNumber: serial(equipment.get(Equipment.ExtenderSerialNumber)),
     },
     editedIn: readEditedIn(software, rawDevelopment, rawDevelopment2),
     developed: readDeveloped(rawDevelopment2, exif.model),
@@ -420,6 +437,25 @@ const CAMERA_FIRMWARE = /^(?:Version ?[0-9A-Z]+\.\d+|\d+(?:\.\d+)+|v[0-9a-z]+-[0
 
 function isCameraFirmware(software: string): boolean {
   return CAMERA_FIRMWARE.test(software);
+}
+
+/** A serial number stored in a maker-note entry, or undefined when it isn't one (see `serialText`). */
+function serial(entry: IfdEntry | undefined): string | undefined {
+  return serialText(entryText(entry));
+}
+
+/**
+ * A stored serial number, trimmed: older compacts pad theirs with spaces ("152005614   ") or end
+ * it with a line break. Undefined unless it's printable ASCII with a digit in it and isn't all
+ * zeros, which leaves out what some cameras store in its place: "OLYMPUS DIGITAL CAMERA" (the
+ * C-2500L), "000000000000" (the SP-565UZ, μ1200 and others), a lens serial of "000000000" (an
+ * E-300 and an E-500), and the FE-120's, which points into the JPEG data. "000000001", which an
+ * OM-1 Mark II and an OM-3 ASTRO stored, is kept: it's what the camera recorded.
+ */
+function serialText(text: string | undefined): string | undefined {
+  const value = text?.trim();
+  if (!value || !/^[\x20-\x7e]+$/.test(value) || !/\d/.test(value) || /^0+$/.test(value)) return undefined;
+  return value;
 }
 
 /** RawDevelopment's RawDevEditStatus: 0 is Original, anything else Edited (ExifTool). */

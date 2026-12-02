@@ -22,14 +22,23 @@ export const ExifTag = {
   ExposureCompensation: 0x9204,
   FocalLength: 0x920a,
   MakerNote: 0x927c,
+  BodySerialNumber: 0xa431,
   LensModel: 0xa434,
+  LensSerialNumber: 0xa435,
 } as const;
 
 export interface ExifBasics {
   make?: string;
   model?: string;
   software?: string;
+  /**
+   * As stored, trimmed. Cameras keep theirs in the maker note; software that rewrites the EXIF
+   * may copy it here too.
+   */
+  bodySerialNumber?: string;
   lensModel?: string;
+  /** As stored, trimmed. */
+  lensSerialNumber?: string;
   /** Seconds. */
   exposureTime?: number;
   fNumber?: number;
@@ -129,7 +138,9 @@ function readBasics(ifd0: Ifd, exifIfd: Ifd): ExifBasics {
     make: text(ifd0, ExifTag.Make),
     model: text(ifd0, ExifTag.Model),
     software: text(ifd0, ExifTag.Software),
+    bodySerialNumber: text(exifIfd, ExifTag.BodySerialNumber),
     lensModel: text(exifIfd, ExifTag.LensModel),
+    lensSerialNumber: text(exifIfd, ExifTag.LensSerialNumber),
     exposureTime: num(exifIfd, ExifTag.ExposureTime),
     fNumber: num(exifIfd, ExifTag.FNumber),
     iso: num(exifIfd, ExifTag.ISO),

@@ -102,6 +102,20 @@ describe("synthetic OM System / Olympus JPEGs", () => {
     });
   });
 
+  it("reads the body and lens serial numbers, trimmed, when the EXIF has them", () => {
+    // Cameras keep theirs in the maker note; software that rewrites the EXIF may copy them here.
+    const exif = parseOk(
+      buildOmJpeg({
+        exifFields: [
+          { tag: 0xa431, type: "ascii", value: "BJXA03231 " },
+          { tag: 0xa435, type: "ascii", value: "A0GA0429700" },
+        ],
+      }),
+    ).exif;
+    expect(exif.bodySerialNumber).toBe("BJXA03231");
+    expect(exif.lensSerialNumber).toBe("A0GA0429700");
+  });
+
   it("leaves out a date and offset written as unknown", () => {
     // EXIF writes an unknown one as spaces around the colons; the E-M10 Mark IV does for its offset.
     const exif = parseOk(

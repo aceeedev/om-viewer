@@ -115,6 +115,13 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
       if (typeof software === "number") expect(Number(e.software)).toBe(software);
       else expect(e.software).toBe(software);
       expect(e.lensModel).toBe(want("ExifIFD:LensModel"));
+      // Only in photos whose EXIF software rewrote (12 samples), as text even when it's all digits.
+      const serial = (key: string) => {
+        const val = want(key);
+        return val === undefined ? undefined : String(val);
+      };
+      expect(e.bodySerialNumber).toBe(serial("ExifIFD:SerialNumber"));
+      expect(e.lensSerialNumber).toBe(serial("ExifIFD:LensSerialNumber"));
       expect(e.exposureTime).toBeCloseTo(want("ExifIFD:ExposureTime") as number, 9);
       // exiftool -n rounds to 10 significant digits, which shows on odd rationals (1.1990033591975868).
       expect(e.fNumber).toBeCloseTo(want("ExifIFD:FNumber") as number, 9);

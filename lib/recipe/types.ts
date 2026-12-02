@@ -204,10 +204,19 @@ export interface Camera {
   software?: string;
   /** OM internal model code (Equipment 0x0100), e.g. "S0131". */
   cameraType?: string;
+  /** The body's serial number, e.g. "BJXA03231". */
+  serialNumber?: string;
+  /** ExifTool's InternalSerialNumber (Equipment 0x0102), 16 digits, e.g. "4250607002099000". */
+  internalSerialNumber?: string;
+  /** The serial number of the flash on the camera, when it records one. */
+  flashSerialNumber?: string;
 }
 
 export interface Lens {
   model?: string;
+  serialNumber?: string;
+  /** The serial number of a teleconverter on the lens, when it records one. */
+  extenderSerialNumber?: string;
 }
 
 /** One maker-note entry, for the "all values" table: CameraSettings, or RawDevelopment2 when developed. */
