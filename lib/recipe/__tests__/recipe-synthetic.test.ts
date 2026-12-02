@@ -277,6 +277,12 @@ describe("buildRecipe on synthetic maker notes", () => {
     expect(fineTune([3])).toBeUndefined();
   });
 
+  it("names the TG-6 and TG-7's shallow underwater white balance as OM Workspace does", () => {
+    const wb = (id: number) => recipeFor(withSettings([{ tag: 0x0500, type: "u16", value: [id] }])).whiteBalance;
+    expect(wb(67)).toMatchObject({ mode: { id: 67, label: "Underwater" }, keepWarmColor: undefined });
+    expect(wb(68)).toMatchObject({ mode: { id: 68, label: "Underwater: Shallow" }, keepWarmColor: undefined });
+  });
+
   it("treats a 0 K white balance temperature as auto", () => {
     const recipe = recipeFor(withSettings([{ tag: 0x0501, type: "u16", value: [0] }]));
     expect(recipe.whiteBalance.temperature).toBeUndefined();

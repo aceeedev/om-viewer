@@ -285,6 +285,11 @@ describe("SimpleView", () => {
     for (const color of ["#3a66ed", "#d227b0"]) expect(html).toMatch(new RegExp(`<polygon points="[^"]*" fill="${color}"`));
   });
 
+  it("shows the shallow underwater white balance by its whole name", () => {
+    const shallow = syntheticRecipe([mode(12), { tag: 0x0500, type: "u16", value: [68] }]);
+    expect(text(<SimpleView recipe={shallow} />)).toContain("White balance Underwater: Shallow A2.G2");
+  });
+
   it("puts white balance first in Settings when the shot has no two-value fine-tune to draw", () => {
     const recipe = syntheticRecipe([mode(12), { tag: 0x0500, type: "u16", value: [1] }, { tag: 0x0502, type: "s16", value: [3] }]);
     const html = renderToStaticMarkup(<SimpleView recipe={recipe} />);

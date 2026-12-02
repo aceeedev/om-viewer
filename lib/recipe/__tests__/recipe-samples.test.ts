@@ -227,7 +227,9 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
 
     it("white balance", () => {
       const wb = recipe.whiteBalance;
-      expect(wb.mode?.label).toBe(printedIfAny("WhiteBalance2"));
+      // ExifTool doesn't name 68, the TG-6 and TG-7's shallow underwater preset; OM Workspace does (#49).
+      const printedMode = printedIfAny("WhiteBalance2");
+      expect(wb.mode?.label).toBe(printedMode === "Unknown (68)" ? "Underwater: Shallow" : printedMode);
       const temperature = printedIfAny("WhiteBalanceTemperature");
       expect(wb.temperature).toBe(temperature === undefined || temperature === "Auto" ? undefined : Number(temperature));
       const keepWarmColor: Record<string, boolean> = { Auto: true, "Auto (Keep Warm Color Off)": false };
