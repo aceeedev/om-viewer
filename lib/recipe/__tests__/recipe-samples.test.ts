@@ -94,6 +94,19 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
   /** RawDevelopment2's 0x0001, which ExifTool doesn't name: 1 when it holds OM Workspace's settings. */
   const developedFlag = (file: string) =>
     Number((exiftool.get(file)!["Olympus:Olympus_RawDevelopment2_0x0001"] as ExiftoolTag | undefined)?.val);
+  /**
+   * For the photos without CameraSettings, whose raw table lists the main maker note: their tags
+   * grouped by where they're stored (-G5), so the main IFD's ("JPEG-APP1-IFD0-ExifIFD-MakerNotes")
+   * are told apart from the sub-IFDs' some of them have ("…-MakerNotes-RawDevelopment").
+   */
+  const withoutCameraSettings = sampleFiles.filter((file) => {
+    const record = exiftool.get(file);
+    return record !== undefined && exiftoolSection(record, "Olympus:CameraSettingsVersion").length === 0;
+  });
+  const mainNotes =
+    withoutCameraSettings.length > 0
+      ? runExiftool(["-a", "-u", "-D", "-G5", "-MakerNotes:all"], withoutCameraSettings)
+      : new Map();
 
   describe.each(sampleFiles)("%s", (file) => {
     let recipe: Recipe;
@@ -380,11 +393,24 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     });
 
     it("raw table names agree with exiftool", () => {
-      // The E-10, E-20 and older compacts have no CameraSettings block, so nothing to list.
+      // The E-10, E-20 and most older compacts have no CameraSettings block, so the table lists the
+      // main maker note: each tag exiftool lists there, under the same name, or none where exiftool
+      // has none ("Olympus_0x0306").
       if (section.length === 0) {
-        expect(recipe.raw).toEqual([]);
+        expect(recipe.rawBlock).toBe("main");
+        const mainTags = Object.entries(mainNotes.get(file) ?? {}).filter(
+          (entry): entry is [string, ExiftoolTag] => /-MakerNotes:/.test(entry[0]),
+        );
+        expect(mainTags.length).toBeGreaterThan(0);
+        for (const [key, tag] of mainTags) {
+          const theirName = key.split(":")[1];
+          const ours = recipe.raw.find((r) => r.tag === tag.id);
+          expect(ours, `raw entry for ${theirName}`).toBeDefined();
+          expect(ours?.name, `name of ${ours?.id}`).toBe(/^Olympus_0x/.test(theirName) ? undefined : theirName);
+        }
         return;
       }
+      expect(recipe.rawBlock).toBe("cameraSettings");
       // Bodies with "OLYMP" maker notes record 4 (FE series) to about 40 CameraSettings tags; newer
       // bodies over 50. The loop below checks each one exiftool lists is there.
       expect(recipe.raw.length).toBeGreaterThan(header === "OLYMP" ? 0 : 50);

@@ -405,7 +405,9 @@ describe("buildRecipe on synthetic maker notes", () => {
     const recipe = buildRecipe(result.metadata);
     expect(recipe.profile).toEqual({ kind: "unknown", mode: { id: -1, label: "Unknown" } });
     expect(recipe.tone).toEqual({});
-    expect(recipe.raw).toEqual([]);
+    // The raw table lists the main maker note instead.
+    expect(recipe.rawBlock).toBe("main");
+    expect(recipe.raw.map((r) => [r.id, r.name, r.display])).toEqual([["0x0209", "CameraID", "OM SYSTEM CAMERA"]]);
     expect(recipe.camera.model).toBe("PEN");
     expect(recipe.lens.model).toBe("OM 14-42mm F3.5-5.6 III");
   });

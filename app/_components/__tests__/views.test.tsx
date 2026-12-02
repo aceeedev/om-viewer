@@ -305,16 +305,18 @@ describe("SimpleView", () => {
     expect(t).toContain("isn't recognized");
   });
 
-  it("says a camera without picture modes doesn't record one, with nothing more in Full details", () => {
+  it("says a camera without picture modes doesn't record one, and lists its main maker note in Full details", () => {
     const recipe = e10Recipe();
-    expect(recipe.raw).toEqual([]);
     const t = text(<SimpleView recipe={recipe} />);
-    expect(t).toMatch(/^ Picture mode Not recorded This camera doesn't record a picture mode\. Settings Exposure Comp/);
+    expect(t).toMatch(
+      /^ Picture mode Not recorded This camera doesn't record a picture mode\. Switch to Full details to see every value the camera recorded\. Settings Exposure Comp/,
+    );
     expect(t).not.toContain("isn't recognized");
-    expect(t).not.toContain("Full details"); // its raw table would be empty
     const full = text(<FullView recipe={recipe} />);
     expect(full).toContain("Picture mode Mode Not recorded");
     expect(full).not.toContain("White balance"); // not even "Color temperature Auto"
+    expect(full).toContain("All maker-note values (1) Every entry in the camera's main maker-note block, as stored.");
+    expect(full).toContain("0x0201 Quality int16u 2");
   });
 
   it("shows Color Creator as a hue ring, pointing at the hue out to its saturation", () => {

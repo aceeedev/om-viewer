@@ -14,6 +14,7 @@ import {
   GRADATION_SELECTION,
   GRADATIONS,
   MAIN_SCENE_MODES,
+  MAIN_TAG_NAMES,
   MainTag,
   MODIFIED_SATURATIONS,
   MONOCHROME_COLORS,
@@ -74,6 +75,8 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
   const firmware = exif.software !== undefined && isCameraFirmware(exif.software);
   const software = firmware ? undefined : exif.software;
   const { rawDevelopment, rawDevelopment2 } = metadata.makerNote;
+  // Without a CameraSettings block (the E-10, E-20 and most older compacts), list the main one.
+  const rawBlock = metadata.makerNote.cameraSettings ? "cameraSettings" : "main";
 
   return {
     profile: readProfile(cs, gradation, exif.model, main),
@@ -102,7 +105,8 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
     },
     editedIn: readEditedIn(software, rawDevelopment, rawDevelopment2),
     developed: readDeveloped(rawDevelopment2, exif.model),
-    raw: rawTable(cs, CAMERA_SETTINGS_TAG_NAMES),
+    raw: rawBlock === "main" ? rawTable(main, MAIN_TAG_NAMES) : rawTable(cs, CAMERA_SETTINGS_TAG_NAMES),
+    rawBlock,
   };
 }
 

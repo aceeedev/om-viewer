@@ -18,6 +18,7 @@ function recipe(profile: Profile, overrides: Partial<Recipe> = {}): Recipe {
     camera: { make: "OM Digital Solutions", model: "PEN" },
     lens: {},
     raw: [],
+    rawBlock: "cameraSettings",
     ...overrides,
   };
 }

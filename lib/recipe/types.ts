@@ -242,6 +242,8 @@ export interface Recipe {
    */
   developed?: DevelopedRecipe;
   raw: RawSetting[];
+  /** The block `raw` lists: CameraSettings, or on a camera without them (the E-10) the main maker-note IFD. */
+  rawBlock: "cameraSettings" | "main";
 }
 
 /**
