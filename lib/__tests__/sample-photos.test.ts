@@ -9,7 +9,13 @@ const PUBLIC_DIR = path.join(import.meta.dirname, "..", "..", "public");
 const MAX_BYTES = 1024 * 1024;
 
 /** Where each serial number lives: Olympus Equipment IFD and the Exif IFD. */
-const EQUIPMENT_SERIALS = { SerialNumber: 0x0101, InternalSerialNumber: 0x0102, LensSerialNumber: 0x0202 };
+const EQUIPMENT_SERIALS = {
+  SerialNumber: 0x0101,
+  InternalSerialNumber: 0x0102,
+  LensSerialNumber: 0x0202,
+  ExtenderSerialNumber: 0x0302,
+  FlashSerialNumber: 0x1003,
+};
 const EXIF_SERIALS = { BodySerialNumber: 0xa431, LensSerialNumber: 0xa435 };
 const EXIF_IMAGE_WIDTH = 0xa002;
 const EXIF_IMAGE_HEIGHT = 0xa003;

@@ -8,6 +8,7 @@ import {
   buildOmJpeg,
   developedMode,
   sampleCameraSettings,
+  sampleEquipment,
   sampleRawDevelopment2,
   withFields,
   type Field,
@@ -673,6 +674,35 @@ describe("FullView", () => {
     const exported = full("OM_recipe_sample_16.jpg");
     expect(exported).toContain("Software OM Workspace 2.4M");
     expect(exported).not.toContain("Firmware");
+  });
+
+  it("lists the serial numbers under Camera & lens, by what they belong to", () => {
+    const serial = (tag: number, value: string): Field => ({ tag, type: "ascii", value });
+    const equipment = withFields(sampleEquipment, [
+      serial(0x0101, "BJXA03231"),
+      serial(0x0102, "4250607002099000"),
+      serial(0x0202, "A0GA0429700"),
+      serial(0x0302, "ABE215800"),
+      serial(0x1003, "01018921"),
+    ]);
+    const result = parseJpeg(buildOmJpeg({ equipment }));
+    if (!result.ok) throw new Error(result.error.message);
+    const recipe = buildRecipe(result.metadata);
+
+    expect(text(<FullView recipe={recipe} />)).toContain(
+      "Camera & lens Make OM Digital Solutions Model PEN Serial number BJXA03231 " +
+        "Internal serial number 4250607002099000 Firmware Version 1.0 Camera type code S0131 " +
+        "Lens OM 14-42mm F3.5-5.6 III Lens serial number A0GA0429700 Extender serial number ABE215800 " +
+        "Flash serial number 01018921",
+    );
+    // Only Full details shows them: not the Simple view, and not Copy as text.
+    const simple = renderToStaticMarkup(<SimpleView recipe={recipe} />);
+    for (const value of ["BJXA03231", "4250607002099000", "A0GA0429700", "ABE215800", "01018921"]) {
+      expect(simple).not.toContain(value);
+      expect(recipeText(recipe)).not.toContain(value);
+    }
+    // A photo that records none has no rows for them.
+    expect(text(<FullView recipe={syntheticRecipe([])} />)).not.toMatch(/serial number/i);
   });
 
   it("lets a keyboard reach the raw table's sideways scroll", () => {

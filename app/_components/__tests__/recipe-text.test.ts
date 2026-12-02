@@ -379,8 +379,14 @@ describe("recipeText", () => {
 });
 
 describe.skipIf(sampleFiles.length === 0)("recipeText on every sample", () => {
-  /** Each sample's serial numbers (body, internal and lens), when exiftool is installed. */
-  const serials = runExiftool(["-SerialNumber", "-InternalSerialNumber", "-LensSerialNumber"]);
+  /** Each sample's serial numbers (body, internal, lens, extender and flash), when exiftool is installed. */
+  const serials = runExiftool([
+    "-SerialNumber",
+    "-InternalSerialNumber",
+    "-LensSerialNumber",
+    "-ExtenderSerialNumber",
+    "-FlashSerialNumber",
+  ]);
 
   it.each(sampleFiles)("%s", async (file) => {
     const result = await readPhotoMetadata(new Blob([readFileSync(path.join(SAMPLES_DIR, file))]));
@@ -396,6 +402,11 @@ describe.skipIf(sampleFiles.length === 0)("recipeText on every sample", () => {
       r.camera.firmware,
       r.camera.software,
       r.camera.cameraType,
+      r.camera.serialNumber,
+      r.camera.internalSerialNumber,
+      r.camera.flashSerialNumber,
+      r.lens.serialNumber,
+      r.lens.extenderSerialNumber,
       r.exposure.dateTimeOriginal?.slice(0, 10), // the date: "2026:10:23"
     ];
     for (const value of leftOut) if (value) expect(text).not.toContain(value);

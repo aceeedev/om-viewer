@@ -323,10 +323,19 @@ export function fullSections(recipe: Recipe): Section[] {
       rows: rows(
         camera.make ? { label: "Make", value: camera.make } : undefined,
         camera.model ? { label: "Model", value: camera.model } : undefined,
+        camera.serialNumber ? { label: "Serial number", value: camera.serialNumber } : undefined,
+        camera.internalSerialNumber
+          ? { label: "Internal serial number", value: camera.internalSerialNumber }
+          : undefined,
         camera.firmware ? { label: "Firmware", value: camera.firmware } : undefined,
         camera.software ? { label: "Software", value: camera.software } : undefined,
         camera.cameraType ? { label: "Camera type code", value: camera.cameraType } : undefined,
         lens.model ? { label: "Lens", value: lens.model } : undefined,
+        lens.serialNumber ? { label: "Lens serial number", value: lens.serialNumber } : undefined,
+        lens.extenderSerialNumber
+          ? { label: "Extender serial number", value: lens.extenderSerialNumber }
+          : undefined,
+        camera.flashSerialNumber ? { label: "Flash serial number", value: camera.flashSerialNumber } : undefined,
       ),
     },
   ];

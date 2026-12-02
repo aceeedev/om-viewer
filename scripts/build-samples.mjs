@@ -1,6 +1,7 @@
 // Rebuilds public/samples/ from the list in lib/sample-photos.ts: downloads each `source`, shrinks it to
-// SAMPLE_MAX_EDGE, and keeps all of its metadata (the recipe lives in the maker notes) except the camera
-// and lens serial numbers. Files in public/samples/ that aren't on the list are removed.
+// SAMPLE_MAX_EDGE, and keeps all of its metadata (the recipe lives in the maker notes) except the serial
+// numbers of the camera, lens, flash and extender. Files in public/samples/ that aren't on the list are
+// removed.
 //
 // Needs ImageMagick (`magick`) and ExifTool (`exiftool`) on PATH; the site itself doesn't.
 // Run with: pnpm samples:build
@@ -13,7 +14,7 @@ import { SAMPLE_MAX_EDGE, SAMPLE_PHOTOS } from "../lib/sample-photos.ts";
 const OUT_DIR = path.join(import.meta.dirname, "..", "public", "samples");
 
 /** Serial-number tags. EXIF and XMP ones can be deleted; maker-note ones can only be overwritten. */
-const SERIAL_TAGS = ["SerialNumber", "InternalSerialNumber", "LensSerialNumber"];
+const SERIAL_TAGS = ["SerialNumber", "InternalSerialNumber", "LensSerialNumber", "ExtenderSerialNumber", "FlashSerialNumber"];
 const DELETE_SERIALS = ["-ExifIFD:SerialNumber=", "-ExifIFD:LensSerialNumber=", "-XMP-aux:SerialNumber=", "-XMP-aux:LensSerialNumber="];
 const BLANK_MAKER_NOTE_SERIALS = SERIAL_TAGS.map((tag) => `-Olympus:${tag}= `);
 
