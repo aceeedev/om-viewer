@@ -416,7 +416,11 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
         expect([wb.mode?.label, wb.temperature]).toEqual([kind, Number(rawDev("RawDevWhiteBalanceValue"))]);
       } else {
         expect(kind).toBe("Unknown (3)");
-        expect(wb.mode?.id).toBe(Number(rawDev("Olympus_RawDevelopment2_0x0123")));
+        const preset = Number(rawDev("Olympus_RawDevelopment2_0x0123"));
+        expect(wb.mode?.id).toBe(preset);
+        // A preset records no temperature. Only Auto's (0, or 1 with Keep Warm Color off) is the
+        // camera's to pick; Underwater's isn't (#59).
+        expect(wb.temperature).toBe(preset === 0 || preset === 1 ? "auto" : undefined);
       }
       expect(wb.fineTune && [wb.fineTune.amber.value, wb.fineTune.green.value]).toEqual(numbers("RawDevWBFineAdjustment"));
 

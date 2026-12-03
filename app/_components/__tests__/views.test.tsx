@@ -859,5 +859,11 @@ describe.skipIf(sampleFiles.length === 0)("views render every sample", () => {
     expect(simple).toContain(profileName(recipe.profile));
     expect(full).toContain(profileName(recipe.profile));
     expect(full).toContain("All maker-note values");
+    // A color temperature of Auto only with a mode of Auto from CameraSettings or OM Workspace, not
+    // with One Touch WB or Underwater, which record 0 too (#59), or the E-10's WBMode, which records none.
+    for (const shown of recipe.developed ? [recipe, recipeToShow(recipe, "developed")] : [recipe]) {
+      const auto = shown.rawBlock === "cameraSettings" && /^Auto( \(Keep Warm Color Off\))?$/.test(shown.whiteBalance.mode?.label ?? "");
+      expect(text(<FullView recipe={shown} />).includes("Color temperature Auto"), shown.whiteBalance.mode?.label).toBe(auto);
+    }
   });
 });
