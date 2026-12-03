@@ -107,7 +107,7 @@ export function whiteBalanceMode(wb: WhiteBalance): { name: string; details: str
   const name = m ? m[1] : label;
   const details = m ? [m[2]] : [];
   if (wb.keepWarmColor && label === "Auto") details.push("Keep Warm Color On");
-  if (wb.temperature && !label.includes(`${wb.temperature}K`)) details.push(`${wb.temperature}K`);
+  if (typeof wb.temperature === "number" && !label.includes(`${wb.temperature}K`)) details.push(`${wb.temperature}K`);
   return { name, details };
 }
 
@@ -257,10 +257,6 @@ export function fullSections(recipe: Recipe): Section[] {
   const profileHasGradation = ["standard", "monotone", "pictureSettings"].includes(profile.kind);
   // Without picture modes, the camera's own saturation, contrast and sharpness are the profile.
   const noPictureModes = profile.kind === "pictureSettings";
-  // CameraSettings record a color temperature, 0 for auto. Cameras without them (the E-10, E-20
-  // and most older compacts) record none, so only a preset gives one ("6500K").
-  const temperatureRecorded =
-    recipe.rawBlock === "cameraSettings" ? Boolean(wb.mode || wb.temperature) : Boolean(wb.temperature);
 
   const sections: Section[] = [
     {
@@ -274,9 +270,9 @@ export function fullSections(recipe: Recipe): Section[] {
       rows: rows(
         choice("Mode", wb.mode),
         wb.keepWarmColor === undefined ? undefined : { label: "Keep Warm Color", value: fmt.onOff(wb.keepWarmColor) },
-        temperatureRecorded
-          ? { label: "Color temperature", value: wb.temperature ? `${wb.temperature} K` : "Auto" }
-          : undefined,
+        wb.temperature === undefined
+          ? undefined
+          : { label: "Color temperature", value: wb.temperature === "auto" ? "Auto" : `${wb.temperature} K` },
         ranged("Fine-tune, amber (+) / blue (−)", wb.fineTune?.amber),
         ranged("Fine-tune, green (+) / magenta (−)", wb.fineTune?.green),
         choice("One-touch WB", wb.oneTouchWB),

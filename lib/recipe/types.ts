@@ -148,8 +148,12 @@ export interface WhiteBalance {
    * "Auto (Keep Warm Color Off)" has it off. Undefined for every other mode.
    */
   keepWarmColor?: boolean;
-  /** Kelvin; undefined when the camera recorded 0 (auto). */
-  temperature?: number;
+  /**
+   * Kelvin, or "auto" with a mode of Auto, which leaves the temperature to the camera. Undefined
+   * when there's none to show: One Touch WB and Underwater record 0 too, which isn't the
+   * temperature they used (issue #59).
+   */
+  temperature?: number | "auto";
   /** The white balance compensation, in steps along the camera's two axes. */
   fineTune?: WhiteBalanceFineTune;
   /**

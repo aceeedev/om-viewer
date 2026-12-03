@@ -295,9 +295,12 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       const kelvin = wbMode === undefined ? undefined : /^(\d+) Kelvin$/.exec(wbMode)?.[1];
       const mainLabel = kelvin === undefined ? wbMode : `${kelvin}K`;
       expect(wb.mode?.label).toBe(printedMode === "Unknown (68)" ? "Underwater: Shallow" : (printedMode ?? mainLabel));
+      // ExifTool prints a temperature of 0 as "Auto", but only a mode of Auto leaves it to the
+      // camera: One Touch WB and Underwater record 0 too (#59).
       const temperature = printedIfAny("WhiteBalanceTemperature");
       const recorded = temperature === undefined || temperature === "Auto" ? undefined : Number(temperature);
-      expect(wb.temperature).toBe(kelvin === undefined ? recorded : Number(kelvin));
+      const auto = printedMode === "Auto" || printedMode === "Auto (Keep Warm Color Off)" ? "auto" : undefined;
+      expect(wb.temperature).toBe(kelvin === undefined ? (recorded ?? auto) : Number(kelvin));
       // Older compacts with neither record OneTouchWB, read as it is.
       const oneTouchWB = (printedMode ?? wbMode) === undefined ? printedMain("OneTouchWB", 0x0302) : undefined;
       expect(wb.oneTouchWB?.label).toBe(oneTouchWB);
@@ -413,7 +416,11 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
         expect([wb.mode?.label, wb.temperature]).toEqual([kind, Number(rawDev("RawDevWhiteBalanceValue"))]);
       } else {
         expect(kind).toBe("Unknown (3)");
-        expect(wb.mode?.id).toBe(Number(rawDev("Olympus_RawDevelopment2_0x0123")));
+        const preset = Number(rawDev("Olympus_RawDevelopment2_0x0123"));
+        expect(wb.mode?.id).toBe(preset);
+        // A preset records no temperature. Only Auto's (0, or 1 with Keep Warm Color off) is the
+        // camera's to pick; Underwater's isn't (#59).
+        expect(wb.temperature).toBe(preset === 0 || preset === 1 ? "auto" : undefined);
       }
       expect(wb.fineTune && [wb.fineTune.amber.value, wb.fineTune.green.value]).toEqual(numbers("RawDevWBFineAdjustment"));
 
