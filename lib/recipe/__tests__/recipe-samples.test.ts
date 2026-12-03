@@ -67,6 +67,24 @@ function expectGradation(gradation: Gradation | undefined, printed: string | und
   expect(gradation?.selection).toBe(selection);
 }
 
+/** Scene modes ExifTool prints as "Unknown (n)", by the names OM Workspace shows (#60). */
+const SCENE_MODES_EXIFTOOL_DOESNT_NAME: Record<string, string> = {
+  "Unknown (189)": "Focus Stacking",
+  "Unknown (191)": "Microscope",
+  "Unknown (199)": "Live Composite",
+  "Unknown (213)": "Keystone Compensation",
+};
+
+/** Samples whose scene mode ExifTool doesn't name, with the name OM Workspace showed for each (#60). */
+const SCENE_MODES_SEEN_IN_OM_WORKSPACE: Record<string, string> = {
+  "TG-5/imaging-resource_YE-210348-FS-OFF.JPG": "Focus Stacking",
+  "TG-6/imaging-resource_Y-DP-0157.JPG": "Microscope",
+  "TG-7/5633360259.jpg": "Microscope",
+  "TG-4/imaging-resource_YP6100008.JPG": "Live Composite",
+  "TG-7/9740116836.jpg": "Live Composite",
+  "E-M10 Mark III/imaging-resource_YP8270525.JPG": "Keystone Compensation",
+};
+
 /** Tag 0x0502: ExifTool 13.60 and later call it WhiteBalanceFineTune; earlier versions, WhiteBalanceBracket. */
 const FINE_TUNE_NAMES = ["WhiteBalanceFineTune", "WhiteBalanceBracket"];
 
@@ -271,10 +289,13 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
 
     it("scene mode", () => {
       // From the main maker note on older compacts, or CameraSettings on every other camera.
-      const scene = printedMain("SceneMode", 0x0403) ?? printedIfAny("SceneMode");
+      const printedScene = printedMain("SceneMode", 0x0403) ?? printedIfAny("SceneMode");
+      const scene = (printedScene && SCENE_MODES_EXIFTOOL_DOESNT_NAME[printedScene]) ?? printedScene;
       // Bodies with picture modes leave out Standard, which means no scene mode was used.
       const pictureModes = printedIfAny("PictureMode") !== undefined;
       expect(recipe.exposure.sceneMode?.label).toBe(pictureModes && scene === "Standard" ? undefined : scene);
+      const seenInOmWorkspace = SCENE_MODES_SEEN_IN_OM_WORKSPACE[file];
+      if (seenInOmWorkspace) expect(recipe.exposure.sceneMode?.label).toBe(seenInOmWorkspace);
     });
 
     it("highlight & shadow tone", () => {
