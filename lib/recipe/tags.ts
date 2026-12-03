@@ -250,11 +250,16 @@ export const SCENE_MODES: Record<number, string> = {
   67: "Soft Background Shot",
   142: "Hand-held Starlight",
   154: "HDR",
+  // ExifTool doesn't name 189, 191, 199 or 213; these are OM Workspace's names (issue #60).
+  189: "Focus Stacking",
+  191: "Microscope",
   197: "Panning",
+  199: "Live Composite",
   203: "Light Trails",
   204: "Backlight HDR",
   205: "Silent",
   206: "Multi Focus Shot",
+  213: "Keystone Compensation", // "Keystone Comp." in OM Workspace
 };
 
 /** Contrast (main 0x1029). */

@@ -195,7 +195,7 @@ export interface Exposure {
   exposureCompensation?: number;
   dateTimeOriginal?: string;
   offsetTimeOriginal?: string;
-  /** On a camera without picture modes (the E-300 and older compacts), from the maker note. */
+  /** Left out when a body with picture modes records Standard, meaning no scene mode was used. */
   sceneMode?: Choice;
 }
 

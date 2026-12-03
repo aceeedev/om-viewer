@@ -305,10 +305,21 @@ describe("buildRecipe on synthetic maker notes", () => {
         const landscape: Field = { tag: 0x0509, type: "u16", value: [10] };
         const e300 = recipeFor(settings(landscape), { ...olymp, model: "E-300" });
         expect(e300.exposure.sceneMode).toEqual({ id: 10, label: "Landscape" });
-        // Newer bodies record one in CameraSettings too, which isn't read.
-        expect(recipeFor(withSettings([mode(2), landscape])).exposure.sceneMode).toBeUndefined();
+        // Without picture modes, Standard is kept.
+        const standard = recipeFor(settings({ tag: 0x0509, type: "u16", value: [0] }), { ...olymp, model: "E-300" });
+        expect(standard.exposure.sceneMode).toEqual({ id: 0, label: "Standard" });
       });
     });
+  });
+
+  it("reads the scene mode newer bodies record, leaving out Standard", () => {
+    const scene = (id: number): Field => ({ tag: 0x0509, type: "u16", value: [id] });
+    expect(recipeFor(withSettings([mode(2), scene(49)])).exposure.sceneMode).toEqual({
+      id: 49,
+      label: "Underwater Snapshot",
+    });
+    // Standard means no scene mode was used, and reads like a second picture mode.
+    expect(recipeFor(withSettings([mode(2), scene(0)])).exposure.sceneMode).toBeUndefined();
   });
 
   it("gives i-Enhance its effect and other standard modes none", () => {

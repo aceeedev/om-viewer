@@ -373,6 +373,15 @@ describe("SimpleView", () => {
     expect(recipeText(recipe)).not.toMatch(/Portrait|One-touch/);
   });
 
+  it("keeps a newer body's scene mode to Full details, and leaves out Standard", () => {
+    const scene = (id: number): Field => ({ tag: 0x0509, type: "u16", value: [id] });
+    const recipe = syntheticRecipe([mode(2), scene(49)]);
+    expect(text(<SimpleView recipe={recipe} />)).not.toContain("Snapshot");
+    expect(text(<FullView recipe={recipe} />)).toContain("Exposure Scene mode Underwater Snapshot Shutter speed");
+    expect(recipeText(recipe)).not.toContain("Snapshot");
+    expect(text(<FullView recipe={syntheticRecipe([mode(2), scene(0)])} />)).not.toContain("Scene mode");
+  });
+
   it("shows Color Creator as a hue ring, pointing at the hue out to its saturation", () => {
     const recipe = syntheticRecipe([mode(7), { tag: 0x0532, type: "s16", value: [12, 0, 29, 2, -4, 3] }]);
     const html = renderToStaticMarkup(<SimpleView recipe={recipe} />);
