@@ -269,14 +269,12 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       }
     });
 
-    it("scene mode, on a camera without picture modes", () => {
-      // From the main maker note on older compacts, or CameraSettings on the E-300 and the
-      // compacts with them. Newer bodies record one too, which isn't read.
-      const scene =
-        printedIfAny("PictureMode") === undefined
-          ? (printedMain("SceneMode", 0x0403) ?? printedIfAny("SceneMode"))
-          : undefined;
-      expect(recipe.exposure.sceneMode?.label).toBe(scene);
+    it("scene mode", () => {
+      // From the main maker note on older compacts, or CameraSettings on every other camera.
+      const scene = printedMain("SceneMode", 0x0403) ?? printedIfAny("SceneMode");
+      // Bodies with picture modes leave out Standard, which means no scene mode was used.
+      const pictureModes = printedIfAny("PictureMode") !== undefined;
+      expect(recipe.exposure.sceneMode?.label).toBe(pictureModes && scene === "Standard" ? undefined : scene);
     });
 
     it("highlight & shadow tone", () => {

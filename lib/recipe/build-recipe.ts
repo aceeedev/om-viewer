@@ -423,14 +423,21 @@ function readProcessing(cs: Ifd, gradation: Gradation | undefined): Processing {
   };
 }
 
+/** SceneMode ID in CameraSettings of Standard, recorded when no scene mode was used. */
+const SCENE_STANDARD = 0;
+
 /**
- * The scene mode of a camera without picture modes: older compacts record it in the main maker
- * note, the E-300 and the compacts with CameraSettings there. Newer bodies record one in
- * CameraSettings too, which isn't read yet.
+ * The scene mode: older compacts record it in the main maker note, and every other camera in
+ * CameraSettings. Bodies with picture modes record Standard on almost every photo; it's left out
+ * there, since it means no scene mode was used and reads like a second picture mode. Cameras
+ * without picture modes keep it.
  */
 function readSceneMode(cs: Ifd, main: Ifd): Choice | undefined {
-  if (int(cs, Tag.PictureMode) !== undefined) return undefined;
-  return choice(int(main, MainTag.SceneMode), MAIN_SCENE_MODES) ?? choice(int(cs, Tag.SceneMode), SCENE_MODES);
+  const fromMain = choice(int(main, MainTag.SceneMode), MAIN_SCENE_MODES);
+  if (fromMain) return fromMain;
+  const id = int(cs, Tag.SceneMode);
+  if (id === SCENE_STANDARD && int(cs, Tag.PictureMode) !== undefined) return undefined;
+  return choice(id, SCENE_MODES);
 }
 
 // ---- camera ------------------------------------------------------------------
