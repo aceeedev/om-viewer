@@ -353,13 +353,22 @@ function readWhiteBalance(cs: Ifd, main: Ifd, hasKeepWarmColor: boolean): WhiteB
     const oneTouchWB = int(main, MainTag.OneTouchWB);
     if (oneTouchWB !== undefined) return { oneTouchWB: choice(oneTouchWB, ONE_TOUCH_WB) };
   }
-  const temperature = int(cs, Tag.WhiteBalanceTemperature);
   return {
     mode: choice(mode, WHITE_BALANCE_MODES),
     keepWarmColor: hasKeepWarmColor ? keepWarmColor(mode) : undefined,
-    temperature: temperature ? temperature : undefined,
+    temperature: temperatureOf(int(cs, Tag.WhiteBalanceTemperature), mode),
     fineTune: readFineTune(ints(cs, Tag.WhiteBalanceFineTune)),
   };
+}
+
+/**
+ * The color temperature in Kelvin, or "auto" with a WhiteBalance2 ID of Auto. Every other mode
+ * gets none without a Kelvin value: One Touch WB and Underwater record 0, the same as Auto, but
+ * the camera didn't pick their temperature (issue #59).
+ */
+function temperatureOf(kelvin: number | undefined, mode: number | undefined): WhiteBalance["temperature"] {
+  if (kelvin) return kelvin;
+  return mode === WB_AUTO || mode === WB_AUTO_KEEP_WARM_OFF ? "auto" : undefined;
 }
 
 /**
@@ -563,11 +572,11 @@ const DEV_WB_PRESET = 3;
 function readDevelopedWhiteBalance(dev: Ifd): WhiteBalance {
   const kind = int(dev, Dev.WhiteBalance);
   const preset = kind === DEV_WB_PRESET ? int(dev, Dev.WhiteBalancePreset) : undefined;
-  const temperature = kind === DEV_WB_KELVIN ? int(dev, Dev.WhiteBalanceValue) : undefined;
+  const kelvin = kind === DEV_WB_KELVIN ? int(dev, Dev.WhiteBalanceValue) : undefined;
   return {
     mode: kind === DEV_WB_PRESET ? choice(preset, WHITE_BALANCE_MODES) : choice(kind, RAW_DEV_WHITE_BALANCE),
     keepWarmColor: keepWarmColor(preset),
-    temperature: temperature ? temperature : undefined,
+    temperature: temperatureOf(kelvin, preset),
     fineTune: readDevelopedFineTune(ints(dev, Dev.WBFineAdjustment)),
   };
 }

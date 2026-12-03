@@ -388,9 +388,19 @@ describe("buildRecipe on synthetic maker notes", () => {
     expect(wb(68)).toMatchObject({ mode: { id: 68, label: "Underwater: Shallow" }, keepWarmColor: undefined });
   });
 
-  it("treats a 0 K white balance temperature as auto", () => {
-    const recipe = recipeFor(withSettings([{ tag: 0x0501, type: "u16", value: [0] }]));
-    expect(recipe.whiteBalance.temperature).toBeUndefined();
+  it("treats a 0 K white balance temperature as auto only with a mode of Auto", () => {
+    const temperature = (mode: number, kelvin: number) =>
+      recipeFor(
+        withSettings([
+          { tag: 0x0500, type: "u16", value: [mode] },
+          { tag: 0x0501, type: "u16", value: [kelvin] },
+        ]),
+      ).whiteBalance.temperature;
+    expect(temperature(0, 0)).toBe("auto");
+    expect(temperature(1, 0)).toBe("auto"); // Keep Warm Color Off
+    // One Touch WB 1, Underwater and Underwater: Shallow record 0 too, but the camera didn't pick it (#59).
+    for (const mode of [256, 67, 68]) expect(temperature(mode, 0), `mode ${mode}`).toBeUndefined();
+    expect(temperature(512, 5800)).toBe(5800);
   });
 
   it("labels unknown values instead of failing", () => {
@@ -647,6 +657,12 @@ describe("buildRecipe on synthetic maker notes", () => {
         expect(whiteBalance(preset(67))).toMatchObject({ mode: { id: 67, label: "Underwater" }, keepWarmColor: undefined });
         expect(whiteBalance(preset(0))).toMatchObject({ mode: { id: 0, label: "Auto" }, keepWarmColor: true });
         expect(whiteBalance(preset(1))).toMatchObject({ keepWarmColor: false });
+      });
+
+      it("with an auto temperature only for the Auto presets", () => {
+        expect(whiteBalance(preset(0))?.temperature).toBe("auto");
+        expect(whiteBalance(preset(1))?.temperature).toBe("auto");
+        for (const id of [256, 67, 68]) expect(whiteBalance(preset(id))?.temperature, `preset ${id}`).toBeUndefined();
       });
 
       it("in Kelvin", () => {

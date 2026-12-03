@@ -295,9 +295,12 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       const kelvin = wbMode === undefined ? undefined : /^(\d+) Kelvin$/.exec(wbMode)?.[1];
       const mainLabel = kelvin === undefined ? wbMode : `${kelvin}K`;
       expect(wb.mode?.label).toBe(printedMode === "Unknown (68)" ? "Underwater: Shallow" : (printedMode ?? mainLabel));
+      // ExifTool prints a temperature of 0 as "Auto", but only a mode of Auto leaves it to the
+      // camera: One Touch WB and Underwater record 0 too (#59).
       const temperature = printedIfAny("WhiteBalanceTemperature");
       const recorded = temperature === undefined || temperature === "Auto" ? undefined : Number(temperature);
-      expect(wb.temperature).toBe(kelvin === undefined ? recorded : Number(kelvin));
+      const auto = printedMode === "Auto" || printedMode === "Auto (Keep Warm Color Off)" ? "auto" : undefined;
+      expect(wb.temperature).toBe(kelvin === undefined ? (recorded ?? auto) : Number(kelvin));
       // Older compacts with neither record OneTouchWB, read as it is.
       const oneTouchWB = (printedMode ?? wbMode) === undefined ? printedMain("OneTouchWB", 0x0302) : undefined;
       expect(wb.oneTouchWB?.label).toBe(oneTouchWB);

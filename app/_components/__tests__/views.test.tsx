@@ -665,6 +665,24 @@ describe("FullView", () => {
     expect(t).toContain("0x0539 ColorProfileSettings int16s[14] -5 5 4 4 4 4 0 -1 1 4 4 4 4 1");
   });
 
+  it("shows an Auto color temperature only with a mode of Auto", () => {
+    const full = (mode: number) =>
+      text(
+        <FullView
+          recipe={syntheticRecipe([
+            { tag: 0x0500, type: "u16", value: [mode] },
+            { tag: 0x0501, type: "u16", value: [0] },
+          ])}
+        />,
+      );
+    expect(full(0)).toContain("White balance Mode Auto Keep Warm Color On Color temperature Auto Fine-tune");
+    expect(full(1)).toContain("Color temperature Auto");
+    // One Touch WB and Underwater record a temperature of 0 too, but the camera didn't pick it (#59).
+    for (const [mode, label] of [[256, "One Touch WB 1"], [67, "Underwater"], [68, "Underwater: Shallow"]] as const) {
+      expect(full(mode), label).toContain(`White balance Mode ${label} Fine-tune`);
+    }
+  });
+
   it("labels EXIF Software as firmware, or as software when other software saved the photo", () => {
     // Committed "Try a sample" photos: _10 straight from an OM-3, _16 exported from OM Workspace.
     const full = (name: string) => text(<FullView recipe={publicSampleRecipe(name)} />);
@@ -784,6 +802,14 @@ describe("an OM Workspace export's developed settings", () => {
       "Every entry in OM Workspace's RawDevelopment2 maker-note block, as stored.",
     );
     expect(text(<FullView recipe={camera()} />)).toContain("Every entry in the camera's CameraSettings maker-note block, as stored.");
+  });
+
+  it("show an Auto color temperature in Full details only for an Auto preset", () => {
+    const full = (preset: number) =>
+      text(<FullView recipe={developed([{ tag: 0x0123, type: "u16", value: [preset] }])} developed />);
+    expect(full(0)).toContain("White balance Mode Auto Keep Warm Color On Color temperature Auto Fine-tune");
+    // OM Workspace records no temperature for its Underwater preset, and the camera didn't pick one (#59).
+    expect(full(67)).toContain("White balance Mode Underwater Fine-tune");
   });
 
   it("mark Color Profile 2's hues as inferred, in both views", () => {
