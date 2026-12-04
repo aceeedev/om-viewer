@@ -1,4 +1,4 @@
-import { entryText, type Ifd, type IfdEntry, type PhotoMetadata } from "../exif";
+import { entryText, ExifTag, type Ifd, type IfdEntry, type PhotoMetadata } from "../exif";
 import {
   ART_FILTER_EFFECTS,
   ART_FILTERS,
@@ -9,7 +9,12 @@ import {
   COLOR_PROFILE_HUES,
   COLOR_SPACES,
   CONTRAST_LEVELS,
+  DATA_DUMP_CAMERAS,
+  DATA_DUMP_RANGE,
+  type DataDumpSetting,
   E1_SATURATIONS,
+  EXIF_LEVELS,
+  EXIF_SHARPNESS_LEVELS,
   FILM_GRAIN,
   GRADATION_SELECTION,
   GRADATIONS,
@@ -87,7 +92,7 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
   const rawBlock = metadata.makerNote.cameraSettings ? "cameraSettings" : "main";
 
   return {
-    profile: readProfile(cs, gradation, exif.model, main),
+    profile: readProfile(cs, gradation, exif.model, main, metadata.exifIfd),
     tone: readTone(ints(cs, Tag.ToneLevel)),
     whiteBalance: readWhiteBalance(cs, main, hasKeepWarmColor),
     processing: readProcessing(cs, gradation),
@@ -163,12 +168,17 @@ function artFilterId(cs: Ifd): number {
   return ints(cs, Tag.ArtFilter)?.[0] || ints(cs, Tag.MagicFilter)?.[0] || 0;
 }
 
-/** `main` is the main maker-note IFD, where the E-10, E-20 and some older compacts keep their settings. */
+/**
+ * `main` is the main maker-note IFD, where the E-10, E-20 and some older compacts keep their
+ * settings, and `exifIfd` holds EXIF's summary of the settings the C-5050Z and others keep in
+ * DataDump.
+ */
 function readProfile(
   cs: Ifd,
   gradation: Gradation | undefined,
   model: string | undefined,
   main: Ifd = new Map(),
+  exifIfd: Ifd = new Map(),
 ): Profile {
   const mode = readPictureMode(cs);
   const contrast = rangedAt(ints(cs, Tag.PictureModeContrast));
@@ -188,7 +198,10 @@ function readProfile(
   }
 
   if (id === -1) {
-    const settings = readPictureSettings(cs, gradation, model) ?? readMainNoteSettings(main, mode);
+    const settings =
+      readPictureSettings(cs, gradation, model) ??
+      readMainNoteSettings(main, mode) ??
+      readDataDumpSettings(main, exifIfd, model, mode);
     // Black and white mode turns the shot monochrome whatever else is set, so it's a setting of
     // its own, even on a camera that records no others.
     if (int(main, MainTag.BWMode) === BW_MODE_ON) {
@@ -307,6 +320,46 @@ function readMainNoteSettings(main: Ifd, mode: PictureMode): PictureSettingsProf
   const sharpnessLevel = choice(int(main, MainTag.Sharpness), SHARPNESS_LEVELS);
   if (!contrastLevel && !sharpnessLevel) return undefined;
   return { kind: "pictureSettings", mode, contrastLevel, sharpnessLevel };
+}
+
+/**
+ * The settings of a camera in DATA_DUMP_CAMERAS (the C-5050Z, C-7070WZ, C-8080WZ and SP-350): the
+ * step DataDump holds, where it holds one, and otherwise EXIF's Low, Normal or High. Undefined for
+ * any other camera, or when none of them is recorded.
+ */
+function readDataDumpSettings(
+  main: Ifd,
+  exifIfd: Ifd,
+  model: string | undefined,
+  mode: PictureMode,
+): PictureSettingsProfile | undefined {
+  const camera = model === undefined ? undefined : DATA_DUMP_CAMERAS[model];
+  if (!camera) return undefined;
+  const entry = main.get(MainTag.DataDump);
+  // Another length would be another layout, from firmware or software we haven't seen.
+  const dump =
+    entry?.value.kind === "bytes" && entry.value.bytes.length === camera.length ? entry.value.bytes : undefined;
+  const contrast = dataDumpStep(dump, camera.contrast);
+  const sharpness = dataDumpStep(dump, camera.sharpness);
+  const level = (tag: number, labels: Record<number, string>) => choice(int(exifIfd, tag), labels);
+  const settings = {
+    contrast,
+    contrastLevel: contrast ? undefined : level(ExifTag.Contrast, EXIF_LEVELS),
+    saturationLevel: level(ExifTag.Saturation, EXIF_LEVELS),
+    sharpness,
+    sharpnessLevel: sharpness ? undefined : level(ExifTag.Sharpness, EXIF_SHARPNESS_LEVELS),
+  };
+  if (Object.values(settings).every((setting) => setting === undefined)) return undefined;
+  return { kind: "pictureSettings", mode, ...settings };
+}
+
+/** A setting's step in DataDump, or undefined when the value there isn't one of the camera's steps. */
+function dataDumpStep(dump: Uint8Array | undefined, at: DataDumpSetting | undefined): Ranged | undefined {
+  if (!dump || !at || at.offset + at.size > dump.length) return undefined;
+  const raw = at.size === 1 ? dump[at.offset] : (dump[at.offset] << 8) | dump[at.offset + 1];
+  const step = (raw - at.zero) / at.perStep;
+  if (!Number.isInteger(step) || step < DATA_DUMP_RANGE.min || step > DATA_DUMP_RANGE.max) return undefined;
+  return { value: step, ...DATA_DUMP_RANGE, ...(at.unverified && { unverified: true }) };
 }
 
 /**

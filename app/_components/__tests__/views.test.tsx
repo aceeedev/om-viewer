@@ -138,6 +138,37 @@ const mainSharpness = (id: number): Field => ({ tag: 0x100f, type: "u16", value:
 /** WBMode: the kind (1 Auto, 2 preset, 3 One-touch) and which one ("2 7" is 6500K). */
 const wbMode = (kind: number, which: number): Field => ({ tag: 0x1015, type: "u16", value: [kind, which] });
 
+/**
+ * A shot from a camera that keeps its settings in DataDump, with no CameraSettings: a DataDump of
+ * `length` bytes with `bytes` from `offset` on, and EXIF's Contrast, Saturation and Sharpness
+ * (0 Normal, 1 Low or Soft, 2 High or Hard).
+ */
+function dataDumpRecipe(
+  model: string,
+  [length, offset, ...bytes]: number[],
+  [contrast, saturation, sharpness]: number[],
+): Recipe {
+  const dump = new Uint8Array(length);
+  dump.set(bytes, offset);
+  const result = parseJpeg(
+    buildOmJpeg({
+      header: "OLYMP",
+      subIfdAs: "embedded",
+      model,
+      cameraSettings: null,
+      equipment: null,
+      mainFields: [{ tag: 0x0f00, type: "undefined", value: dump }],
+      exifFields: [
+        { tag: 0xa408, type: "u16", value: [contrast] },
+        { tag: 0xa409, type: "u16", value: [saturation] },
+        { tag: 0xa40a, type: "u16", value: [sharpness] },
+      ],
+    }),
+  );
+  if (!result.ok) throw new Error(result.error.message);
+  return buildRecipe(result.metadata);
+}
+
 /** The settings for a picture mode ID, or "art" for an art-filter photo. */
 const modeSettings = (id: number | "art"): Field[] => (id === "art" ? art : [mode(id)]);
 
@@ -359,6 +390,40 @@ describe("SimpleView", () => {
     expect(text(<SimpleView recipe={recipe} />)).toContain("Settings Black & White On Contrast Normal");
     expect(text(<FullView recipe={recipe} />)).toContain("Picture settings Black & white On Contrast Normal");
     expect(recipeText(recipe)).toContain("\nBlack & White: On\nContrast: Normal\n");
+  });
+
+  it("shows the C-5050Z's contrast step and EXIF's names for the rest, in Full details and as text too", () => {
+    // Contrast −3 in DataDump (91 − 4 × 3); EXIF says Low, High and Soft.
+    const recipe = dataDumpRecipe("C5050Z", [254, 0x0b1, 79], [1, 2, 1]);
+    const t = text(<SimpleView recipe={recipe} />);
+    expect(t).toContain("Picture settings This camera has no picture modes.");
+    expect(t).toMatch(/Settings Saturation High Sharpness Soft Contrast −3 \(−5 to \+5\) Exposure Comp/);
+    expect(t).not.toContain("unverified");
+    expect(text(<FullView recipe={recipe} />)).toContain(
+      "Picture settings Saturation High Contrast −3 (−5 to +5) Sharpness Soft Exposure",
+    );
+    expect(recipeText(recipe).split("\n").slice(1)).toEqual([
+      "Saturation: High",
+      "Contrast: -3",
+      "Sharpness: Soft",
+      "Exposure Compensation: -0.7",
+    ]);
+  });
+
+  it("marks the C-8080WZ's sharpness step unverified, in Full details too", () => {
+    // Sharpness −5 in DataDump (10 − 5, a big-endian u16); EXIF says Normal, Low and Soft.
+    const recipe = dataDumpRecipe("C8080WZ", [494, 0x0a4, 0, 5], [0, 1, 1]);
+    const t = text(<SimpleView recipe={recipe} />);
+    expect(t).toMatch(/Saturation Low Sharpness \* \(unverified\) −5 \(−5 to \+5\) Contrast Normal Exposure Comp/);
+    expect(t).toContain("* Read from the photo, but not confirmed yet");
+    expect(text(<FullView recipe={recipe} />)).toContain(
+      "Picture settings Saturation Low Contrast Normal Sharpness −5 (−5 to +5) Read from the photo, but not confirmed yet",
+    );
+    expect(recipeText(recipe).split("\n").slice(1, 4)).toEqual([
+      "Saturation: Low",
+      "Contrast: Normal",
+      "Sharpness: -5",
+    ]);
   });
 
   it("keeps an older compact's scene mode and one-touch white balance to Full details", () => {

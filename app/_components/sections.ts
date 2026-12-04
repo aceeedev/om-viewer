@@ -225,9 +225,12 @@ export function profileSections(profile: Profile): Section[] {
           rows: rows(
             profile.blackAndWhite ? { label: "Black & white", value: "On" } : undefined,
             saturationRow(profile.saturation),
+            // By name, with no range: EXIF's Low, Normal or High on the C-5050Z and others that
+            // keep their settings in DataDump, where a setting's step isn't known.
+            choice("Saturation", profile.saturationLevel),
             choice("Modified saturation", profile.modifiedSaturation),
             ranged("Contrast", profile.contrast),
-            // By name, with no range, on the E-10, E-20 and some older compacts.
+            // By name, with no range, on the E-10, E-20 and some older compacts, and as above.
             choice("Contrast", profile.contrastLevel),
             ranged("Sharpness", profile.sharpness),
             choice("Sharpness", profile.sharpnessLevel),

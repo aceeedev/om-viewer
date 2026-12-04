@@ -277,7 +277,8 @@ export interface OmJpegOptions {
   /** The maker note's byte order, if it differs from the TIFF header's. */
   makerNoteLe?: boolean;
   subIfdAs?: "ifd" | "long" | "embedded";
-  cameraSettings?: Field[];
+  /** The CameraSettings block (0x2020), sampleCameraSettings by default; null for none, as most older compacts have. */
+  cameraSettings?: Field[] | null;
   /** The Equipment block (0x2010), sampleEquipment by default; null for none, as older compacts have. */
   equipment?: Field[] | null;
   /** Fields to add to the main maker-note IFD, e.g. Contrast (0x1029), which the E-1 writes there too. */
@@ -307,7 +308,16 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
         ...(options.equipment === null
           ? []
           : [{ tag: 0x2010, type: "ifd", as: subIfdAs, value: options.equipment ?? sampleEquipment } satisfies Field]),
-        { tag: 0x2020, type: "ifd", as: subIfdAs, value: options.cameraSettings ?? sampleCameraSettings },
+        ...(options.cameraSettings === null
+          ? []
+          : [
+              {
+                tag: 0x2020,
+                type: "ifd",
+                as: subIfdAs,
+                value: options.cameraSettings ?? sampleCameraSettings,
+              } satisfies Field,
+            ]),
         ...(options.rawDevelopment
           ? [{ tag: 0x2030, type: "ifd", as: subIfdAs, value: options.rawDevelopment } satisfies Field]
           : []),

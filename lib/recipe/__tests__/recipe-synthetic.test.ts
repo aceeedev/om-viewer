@@ -310,6 +310,90 @@ describe("buildRecipe on synthetic maker notes", () => {
         expect(standard.exposure.sceneMode).toEqual({ id: 0, label: "Standard" });
       });
     });
+
+    describe("that keeps its settings in DataDump", () => {
+      /** A DataDump (main 0x0f00) of `length` zero bytes, with `bytes` written from `offset` on. */
+      const dataDump = (length: number, offset = 0, ...bytes: number[]): Field => {
+        const value = new Uint8Array(length);
+        value.set(bytes, offset);
+        return { tag: 0x0f00, type: "undefined", value };
+      };
+      /** EXIF's three-way Contrast, Saturation and Sharpness: 0 is Normal, 1 Low (Soft), 2 High (Hard). */
+      const exifLevels = (contrast: number, saturation: number, sharpness: number): Field[] => [
+        { tag: 0xa408, type: "u16", value: [contrast] },
+        { tag: 0xa409, type: "u16", value: [saturation] },
+        { tag: 0xa40a, type: "u16", value: [sharpness] },
+      ];
+      /** A photo with no CameraSettings, as these cameras write it, with these main and EXIF fields. */
+      const dataDumpRecipe = (model: string, mainFields: Field[], exifFields: Field[] = []): Recipe => {
+        const jpeg = buildOmJpeg({ ...olymp, model, cameraSettings: null, equipment: null, mainFields, exifFields });
+        const result = parseJpeg(jpeg);
+        if (!result.ok) throw new Error(result.error.message);
+        return buildRecipe(result.metadata);
+      };
+      const unknownMode = { id: -1, label: "Unknown" };
+
+      it("reads the C-5050Z's contrast step, and its saturation and sharpness from EXIF", () => {
+        const recipe = dataDumpRecipe("C5050Z", [dataDump(254, 0x0b1, 91 - 4 * 3)], exifLevels(1, 2, 1));
+        expect(recipe.profile).toEqual({
+          kind: "pictureSettings",
+          mode: unknownMode,
+          contrast: { value: -3, min: -5, max: 5 },
+          saturationLevel: { id: 2, label: "High" },
+          sharpnessLevel: { id: 1, label: "Soft" },
+        });
+      });
+
+      it("reads the C-7070WZ's and C-8080WZ's sharpness step, a big-endian u16", () => {
+        const c7070 = dataDumpRecipe("C7070WZ", [dataDump(734, 0x0a4, 0, 58 + 6 * 5)], exifLevels(2, 0, 2));
+        expect(c7070.profile).toEqual({
+          kind: "pictureSettings",
+          mode: unknownMode,
+          contrastLevel: { id: 2, label: "High" },
+          saturationLevel: { id: 0, label: "Normal" },
+          sharpness: { value: 5, min: -5, max: 5 },
+        });
+        // Unverified on the C-8080WZ, whose test shots' captions give other steps.
+        const c8080 = dataDumpRecipe("C8080WZ", [dataDump(494, 0x0a4, 0, 10 - 5)], exifLevels(0, 1, 1));
+        expect(c8080.profile).toMatchObject({
+          contrastLevel: { label: "Normal" },
+          saturationLevel: { label: "Low" },
+          sharpness: { value: -5, min: -5, max: 5, unverified: true },
+          sharpnessLevel: undefined,
+        });
+      });
+
+      it("reads all of the SP-350's from EXIF", () => {
+        const recipe = dataDumpRecipe("SP350", [dataDump(1502, 0x0a4, 0, 92)], exifLevels(0, 2, 2));
+        expect(recipe.profile).toEqual({
+          kind: "pictureSettings",
+          mode: unknownMode,
+          contrastLevel: { id: 0, label: "Normal" },
+          saturationLevel: { id: 2, label: "High" },
+          sharpnessLevel: { id: 2, label: "Hard" },
+        });
+      });
+
+      it("falls back to EXIF when DataDump doesn't hold one of the camera's steps", () => {
+        const contrastOf = (dump: Field[]) => {
+          const p = dataDumpRecipe("C5050Z", dump, exifLevels(2, 0, 0)).profile;
+          return p.kind === "pictureSettings" ? (p.contrast ?? p.contrastLevel) : undefined;
+        };
+        const high = { id: 2, label: "High" };
+        expect(contrastOf([])).toEqual(high); // no DataDump
+        expect(contrastOf([dataDump(253, 0x0b1, 91)])).toEqual(high); // another layout
+        expect(contrastOf([dataDump(254, 0x0b1, 92)])).toEqual(high); // between steps
+        expect(contrastOf([dataDump(254, 0x0b1, 91 + 4 * 6)])).toEqual(high); // past +5
+        expect(contrastOf([dataDump(254, 0x0b1, 91 + 4 * 5)])).toEqual({ value: 5, min: -5, max: 5 });
+      });
+
+      it("has no picture settings with neither, and reads only these cameras", () => {
+        expect(dataDumpRecipe("SP350", [dataDump(1502)]).profile).toEqual({ kind: "unknown", mode: unknownMode });
+        // Other compacts write EXIF's summary too, but many can't change these settings (issue #66).
+        const other = dataDumpRecipe("C2040Z", [dataDump(254, 0x0b1, 91)], exifLevels(1, 1, 1));
+        expect(other.profile).toEqual({ kind: "unknown", mode: unknownMode });
+      });
+    });
   });
 
   it("reads the scene mode newer bodies record, leaving out Standard", () => {

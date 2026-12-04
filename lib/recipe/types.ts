@@ -105,7 +105,9 @@ export interface ArtProfile {
  * can't change (stored with no range) are left out. `mode` is always the missing picture mode.
  *
  * The E-10, E-20 and some older compacts record only contrast and sharpness, by name, in the main
- * maker note: `contrastLevel` and `sharpnessLevel` in place of the ranged settings.
+ * maker note: `contrastLevel` and `sharpnessLevel` in place of the ranged settings. The C-5050Z,
+ * C-7070WZ, C-8080WZ and SP-350 keep a setting's step in DataDump where it's been found, and
+ * otherwise have EXIF's Low, Normal or High for it: the `…Level` fields again, saturation included.
  */
 export interface PictureSettingsProfile extends ProfileBase {
   kind: "pictureSettings";
@@ -114,10 +116,15 @@ export interface PictureSettingsProfile extends ProfileBase {
   /** The E-1's color modes (CM1 to CM4), when one is set. */
   modifiedSaturation?: Choice;
   gradation?: Gradation;
-  /** High, Normal or Low. How many steps the camera has isn't recorded, so it has no range. */
+  /**
+   * High, Normal or Low. On the E-10, how many steps the camera has isn't recorded, and EXIF's
+   * Low and High cover several steps, so it has no range.
+   */
   contrastLevel?: Choice;
-  /** Hard, Normal or Soft, with no range for the same reason. */
+  /** Hard, Normal or Soft, with no range for the same reasons. */
   sharpnessLevel?: Choice;
+  /** High, Normal or Low, from EXIF on the cameras that keep their settings in DataDump. */
+  saturationLevel?: Choice;
   /**
    * True when the camera's black and white mode was on. Every camera of the time records it, so
    * it's left out when off.

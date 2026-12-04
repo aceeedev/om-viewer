@@ -94,13 +94,20 @@ export function MonotonePanel({ profile, recipe }: { profile: MonotoneProfile; r
 
 /**
  * Cameras without picture modes (the E-1, E-300 and some compacts): their own saturation, contrast
- * and sharpness, with saturation by its step names on the E-1 (CS0 to CS4). The E-10, E-20 and
- * some older compacts record contrast and sharpness by name only, with no range for a slider.
+ * and sharpness, with saturation by its step names on the E-1 (CS0 to CS4). A setting recorded
+ * only by name, with no range for a slider, is a row of text: contrast and sharpness on the E-10,
+ * E-20 and some older compacts, and on the C-5050Z, C-7070WZ, C-8080WZ and SP-350 any setting
+ * whose step isn't known, as EXIF's Low, Normal or High.
  */
 export function PictureSettingsPanel({ profile, recipe }: { profile: PictureSettingsProfile; recipe: Recipe }) {
-  const { saturation, modifiedSaturation, sharpnessLevel, contrastLevel } = profile;
+  const { saturation, modifiedSaturation, saturationLevel, sharpnessLevel, contrastLevel } = profile;
+  // The C-8080WZ's sharpness is unverified (see DATA_DUMP_CAMERAS).
+  const unverified =
+    gradationUnverified(profile.gradation) ||
+    fineTuneUnverified(recipe.whiteBalance) ||
+    [saturation, profile.contrast, profile.sharpness].some((setting) => setting?.unverified);
   return (
-    <PanelRow unverified={gradationUnverified(profile.gradation) || fineTuneUnverified(recipe.whiteBalance)}>
+    <PanelRow unverified={unverified}>
       <ToneCurvePanel tone={recipe.tone} />
       <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
         {profile.blackAndWhite && <TextRow label="Black & White" value="On" />}
@@ -109,6 +116,7 @@ export function PictureSettingsPanel({ profile, recipe }: { profile: PictureSett
         ) : (
           <SettingSlider label="Saturation" setting={saturation} />
         )}
+        {saturationLevel && <TextRow label="Saturation" value={saturationLevel.label} />}
         {modifiedSaturation && <TextRow label="Modified Saturation" value={modifiedSaturation.label} />}
         <SettingSlider label="Sharpness" setting={profile.sharpness} />
         {sharpnessLevel && <TextRow label="Sharpness" value={sharpnessLevel.label} />}

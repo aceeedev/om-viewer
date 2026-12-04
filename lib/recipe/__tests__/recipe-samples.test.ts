@@ -6,7 +6,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readPhotoMetadata, type ExifBasics, type MakerNoteHeader } from "@/lib/exif";
-import { buildRecipe, type Gradation, type Profile, type Ranged, type Recipe, type ToneLevels } from "@/lib/recipe";
+import {
+  buildRecipe,
+  type Choice,
+  type Gradation,
+  type Profile,
+  type Ranged,
+  type Recipe,
+  type ToneLevels,
+} from "@/lib/recipe";
 import {
   exiftoolSection,
   runExiftool,
@@ -51,6 +59,78 @@ function expectSetting(ours: Ranged | undefined, printed: string | undefined, in
   const theirs = printed === undefined ? undefined : parseRanged(printed);
   const settable = theirs && (!inProfile || theirs.max > theirs.min) ? theirs : undefined;
   expect(ours && { value: ours.value, min: ours.min, max: ours.max }).toEqual(settable);
+}
+
+type DataDumpSetting = "contrast" | "saturation" | "sharpness";
+
+/**
+ * The cameras that keep their settings in DataDump (#62), by EXIF Model, with the settings each
+ * keeps a step of there. EXIF's summary gives the others.
+ */
+const STEPS_IN_DATA_DUMP: Record<string, DataDumpSetting[]> = {
+  C5050Z: ["contrast"],
+  C7070WZ: ["sharpness"],
+  C8080WZ: ["sharpness"],
+  SP350: [],
+};
+
+/**
+ * Imaging Resource's test shots of those cameras, with the setting and step each one's caption
+ * gives. Checked when the shot is in samples/.
+ */
+const CAPTIONED_STEPS: Record<string, [DataDumpSetting, number]> = {
+  "older-compacts/imaging-resource_C55FARCON01.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_C55FARCON03.JPG": ["contrast", -3],
+  "older-compacts/imaging-resource_C55FARCON06.JPG": ["contrast", 0],
+  "older-compacts/imaging-resource_C55FARCON09.JPG": ["contrast", 3],
+  "older-compacts/imaging-resource_C55FARCON11.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_C55FARSAT09.JPG": ["saturation", 3],
+  "older-compacts/imaging-resource_C55FARS03.JPG": ["sharpness", -3],
+  "older-compacts/imaging-resource_C55FARS11.JPG": ["sharpness", 5],
+  "older-compacts/imaging-resource_7070DBCON1.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_7070DBCON5.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_7070FARSAT6.JPG": ["saturation", 3],
+  "older-compacts/imaging-resource_7070OUTCOL03.JPG": ["saturation", -3],
+  "older-compacts/imaging-resource_7070FARSH1.JPG": ["sharpness", -5],
+  "older-compacts/imaging-resource_7070FARSH2.JPG": ["sharpness", -3],
+  "older-compacts/imaging-resource_7070FARSH3.JPG": ["sharpness", -1],
+  "older-compacts/imaging-resource_7070FARSH4.JPG": ["sharpness", 0],
+  "older-compacts/imaging-resource_7070FARSH5.JPG": ["sharpness", 1],
+  "older-compacts/imaging-resource_7070FARSH6.JPG": ["sharpness", 3],
+  "older-compacts/imaging-resource_7070FARSH7.JPG": ["sharpness", 5],
+  "older-compacts/imaging-resource_8080DBCON1.JPG": ["contrast", -3],
+  "older-compacts/imaging-resource_8080FARSAT1.JPG": ["saturation", -3],
+  // Captioned −3 to +3, but the C-8080WZ goes to ±5 and these fit the steps of the C-7070WZ's
+  // seven, so the recipe marks them unverified (see DATA_DUMP_CAMERAS).
+  "older-compacts/imaging-resource_8080FARSH1.JPG": ["sharpness", -5],
+  "older-compacts/imaging-resource_8080FARSH2.JPG": ["sharpness", -3],
+  "older-compacts/imaging-resource_8080FARSH3.JPG": ["sharpness", -1],
+  "older-compacts/imaging-resource_8080FARSH4.JPG": ["sharpness", 0],
+  "older-compacts/imaging-resource_8080FARSH5.JPG": ["sharpness", 1],
+  "older-compacts/imaging-resource_8080FARSH6.JPG": ["sharpness", 3],
+  "older-compacts/imaging-resource_8080FARSH7.JPG": ["sharpness", 5],
+  "older-compacts/imaging-resource_SP35DBCON5.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_SP35FARSAT5.JPG": ["saturation", 5],
+};
+
+/**
+ * A setting such a camera keeps in DataDump: a step on the side of 0 that EXIF's summary says
+ * (`below` for −1 to −5, "Normal" for 0, `above` for +1 to +5), or where there's no step, the
+ * summary itself.
+ */
+function expectStepOrSummary(
+  step: Ranged | undefined,
+  level: Choice | undefined,
+  summary: string | undefined,
+  [below, above]: [string, string],
+) {
+  if (step === undefined) {
+    expect(level?.label).toBe(summary);
+    return;
+  }
+  expect(level).toBeUndefined();
+  const side = summary === undefined ? undefined : { [below]: -1, Normal: 0, [above]: 1 }[summary];
+  expect(Math.sign(step.value), `step ${step.value} with EXIF's ${summary}`).toBe(side);
 }
 
 /**
@@ -137,6 +217,46 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     withoutCameraSettings.length > 0
       ? runExiftool(["-a", "-u", "-D", "-G5", "-MakerNotes:all"], withoutCameraSettings)
       : new Map();
+  /**
+   * EXIF's own Contrast, Saturation and Sharpness, which the cameras in DATA_DUMP_MODELS (none of
+   * them with CameraSettings) summarize their settings in. Run apart, as adding them to the run
+   * above would put them in exiftoolSection's slices, and with a second -q, so the maker-note
+   * warnings the runs above print aren't printed twice.
+   */
+  const exifSummaries =
+    withoutCameraSettings.length > 0
+      ? runExiftool(
+          ["-q", "-G1", "-ExifIFD:Contrast", "-ExifIFD:Saturation", "-ExifIFD:Sharpness"],
+          withoutCameraSettings,
+        )
+      : new Map();
+
+  describe.each(Object.entries(CAPTIONED_STEPS).filter(([file]) => sampleFiles.includes(file)))(
+    "%s, captioned with its step",
+    (file, [setting, step]) => {
+      /** EXIF's summary of the step, as ExifTool prints it: Low or Soft for −1 to −5, High or Hard for +1 to +5. */
+      const [below, above] = setting === "sharpness" ? ["Soft", "Hard"] : ["Low", "High"];
+      const summary = step < 0 ? below : step > 0 ? above : "Normal";
+
+      it("has EXIF's summary of it", () => {
+        const name = `ExifIFD:${setting[0].toUpperCase()}${setting.slice(1)}`;
+        expect(exifSummaries.get(file)?.[name]).toBe(summary);
+      });
+
+      it("has it in the recipe: the step where DataDump holds one, or EXIF's summary", async () => {
+        const result = await readPhotoMetadata(new Blob([readFileSync(path.join(SAMPLES_DIR, file))]));
+        if (!result.ok) throw new Error(`${file}: ${result.error.message}`);
+        const p = buildRecipe(result.metadata).profile;
+        if (p.kind !== "pictureSettings") throw new Error(`${file}: a ${p.kind} profile`);
+        if (STEPS_IN_DATA_DUMP[result.metadata.exif.model ?? ""]?.includes(setting)) {
+          expect(p[setting]?.value).toBe(step);
+        } else {
+          const level = { contrast: p.contrastLevel, saturation: p.saturationLevel, sharpness: p.sharpnessLevel };
+          expect(level[setting]?.label).toBe(summary);
+        }
+      });
+    },
+  );
 
   describe.each(sampleFiles)("%s", (file) => {
     let recipe: Recipe;
@@ -180,6 +300,13 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     const mainSharpness = () => printedMain("Sharpness", 0x100f);
     /** Whether black and white mode was on; every camera with an "OLYMP" maker note records it. */
     const blackAndWhite = () => printedMain("BWMode", 0x0203) === "On";
+    /** Whether the camera keeps its settings in DataDump, and summarizes them in EXIF. */
+    const keepsDataDump = () => (exif.model ?? "") in STEPS_IN_DATA_DUMP;
+    /** EXIF's Contrast, Saturation or Sharpness as ExifTool prints it: Low, Normal, High (Soft, Hard). */
+    const exifSummary = (name: string): string | undefined => {
+      const value = exifSummaries.get(file)?.[`ExifIFD:${name}`];
+      return value === undefined ? undefined : String(value);
+    };
     /** The value of whichever of these tag names this exiftool version uses. */
     const printedAny = (names: string[]): string => {
       const tag = section.find((t) => names.some((name) => t.key === `Olympus:${name}`));
@@ -200,9 +327,16 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     it("picture mode and profile kind", () => {
       if (printedIfAny("PictureMode") === undefined) {
         // A camera without picture modes: picture settings if it can change any in CameraSettings,
-        // records contrast or sharpness in the main maker note, or was in black and white mode.
+        // records contrast or sharpness in the main maker note, keeps them in DataDump and
+        // summarizes them in EXIF, or was in black and white mode.
+        const summarized =
+          keepsDataDump() && ["Contrast", "Saturation", "Sharpness"].some((name) => exifSummary(name) !== undefined);
         const settings =
-          cameraSettingsSettable() || mainContrast() !== undefined || mainSharpness() !== undefined || blackAndWhite();
+          cameraSettingsSettable() ||
+          mainContrast() !== undefined ||
+          mainSharpness() !== undefined ||
+          summarized ||
+          blackAndWhite();
         expect(recipe.profile.kind).toBe(settings ? "pictureSettings" : "unknown");
         expect(recipe.profile.mode).toEqual({ id: -1, label: "Unknown" });
         return;
@@ -266,6 +400,20 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
           break;
         }
         case "pictureSettings": {
+          expect(p.blackAndWhite).toBe(blackAndWhite() || undefined);
+          if (keepsDataDump()) {
+            // A step for each setting the camera keeps one of in DataDump, and only for those.
+            const steps = STEPS_IN_DATA_DUMP[exif.model!];
+            expect(p.contrast !== undefined, "contrast step").toBe(steps.includes("contrast"));
+            expect(p.sharpness !== undefined, "sharpness step").toBe(steps.includes("sharpness"));
+            expect(p.saturation).toBeUndefined();
+            // ExifTool doesn't decode DataDump, so a step is checked against EXIF's summary.
+            expectStepOrSummary(p.contrast, p.contrastLevel, exifSummary("Contrast"), ["Low", "High"]);
+            expect(p.saturationLevel?.label).toBe(exifSummary("Saturation"));
+            expectStepOrSummary(p.sharpness, p.sharpnessLevel, exifSummary("Sharpness"), ["Soft", "Hard"]);
+            break;
+          }
+          expect(p.saturationLevel).toBeUndefined();
           expectSetting(p.saturation, printedIfAny("CustomSaturation"), true);
           expectSetting(p.contrast, printedIfAny("ContrastSetting"), true);
           expectSetting(p.sharpness, printedIfAny("SharpnessSetting"), true);
@@ -277,7 +425,6 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
           const fromMain = cameraSettingsSettable() ? undefined : { contrast: mainContrast(), sharpness: mainSharpness() };
           expect(p.contrastLevel?.label).toBe(fromMain?.contrast);
           expect(p.sharpnessLevel?.label).toBe(fromMain?.sharpness);
-          expect(p.blackAndWhite).toBe(blackAndWhite() || undefined);
           break;
         }
         case "unknown":
