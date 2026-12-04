@@ -284,7 +284,8 @@ export const SHARPNESS_LEVELS: Record<number, string> = {
 /**
  * EXIF's own Contrast (0xa408) and Saturation (0xa409), a three-way summary most cameras write.
  * The C-5050Z, C-7070WZ, C-8080WZ and SP-350 write Low for −1 to −5 and High for +1 to +5
- * (checked on every step of Imaging Resource's captioned test shots, issue #62).
+ * (checked on every step of Imaging Resource's captioned test shots, issue #62), and so do the
+ * C-5060WZ, C-7000Z, C-765UZ, C-770UZ and SP-310 on the test shots checked in issue #66.
  */
 export const EXIF_LEVELS: Record<number, string> = {
   0: "Normal",
@@ -342,6 +343,37 @@ export const DATA_DUMP_CAMERAS: Record<string, DataDumpCamera> = {
 
 /** The range of every DATA_DUMP_CAMERAS setting. */
 export const DATA_DUMP_RANGE = { min: -5, max: 5 };
+
+/**
+ * The older compacts that record contrast, saturation and sharpness only as EXIF's three-way
+ * summary (EXIF_LEVELS), by EXIF Model. Each can set all three from −5 to +5, by its manual, a
+ * review or Imaging Resource's captioned test shots (issue #66).
+ *
+ * Most other compacts write the summary too, but can't change these settings (their manuals'
+ * shooting menus don't have them), so it says Normal on every shot. They're left out, as is a
+ * compact no manual or review could be found for, such as the C-745UZ.
+ */
+export const EXIF_LEVEL_CAMERAS: ReadonlySet<string> = new Set([
+  "C730UZ",
+  "C740UZ",
+  "C750UZ",
+  "C755UZ",
+  "C760UZ",
+  "C765UZ",
+  "C770UZ",
+  "C4100Z,C4000Z",
+  "C5060WZ",
+  "C55Z,C5500Z",
+  "C70Z,C7000Z",
+  "SP310",
+  "SP320",
+  "SP500UZ",
+  "SP510UZ",
+  "SP550UZ",
+  "SP560UZ",
+  "SP565UZ",
+  "SP570UZ",
+]);
 
 /**
  * WBMode (main 0x1015), keyed by its values as ExifTool does: the kind (1 Auto, 2 a preset, 3

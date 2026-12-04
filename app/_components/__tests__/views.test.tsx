@@ -140,16 +140,23 @@ const wbMode = (kind: number, which: number): Field => ({ tag: 0x1015, type: "u1
 
 /**
  * A shot from a camera that keeps its settings in DataDump, with no CameraSettings: a DataDump of
- * `length` bytes with `bytes` from `offset` on, and EXIF's Contrast, Saturation and Sharpness
- * (0 Normal, 1 Low or Soft, 2 High or Hard).
+ * `length` bytes with `bytes` from `offset` on, and EXIF's levels as exifLevelsRecipe has them.
  */
-function dataDumpRecipe(
-  model: string,
-  [length, offset, ...bytes]: number[],
-  [contrast, saturation, sharpness]: number[],
-): Recipe {
+function dataDumpRecipe(model: string, [length, offset, ...bytes]: number[], levels: number[]): Recipe {
   const dump = new Uint8Array(length);
   dump.set(bytes, offset);
+  return exifLevelsRecipe(model, levels, [{ tag: 0x0f00, type: "undefined", value: dump }]);
+}
+
+/**
+ * A shot from an older compact with no CameraSettings: EXIF's Contrast, Saturation and Sharpness
+ * (0 Normal, 1 Low or Soft, 2 High or Hard), and these main maker-note fields.
+ */
+function exifLevelsRecipe(
+  model: string,
+  [contrast, saturation, sharpness]: number[],
+  mainFields: Field[] = [],
+): Recipe {
   const result = parseJpeg(
     buildOmJpeg({
       header: "OLYMP",
@@ -157,7 +164,7 @@ function dataDumpRecipe(
       model,
       cameraSettings: null,
       equipment: null,
-      mainFields: [{ tag: 0x0f00, type: "undefined", value: dump }],
+      mainFields,
       exifFields: [
         { tag: 0xa408, type: "u16", value: [contrast] },
         { tag: 0xa409, type: "u16", value: [saturation] },
@@ -424,6 +431,27 @@ describe("SimpleView", () => {
       "Contrast: Normal",
       "Sharpness: -5",
     ]);
+  });
+
+  it("shows EXIF's names on a compact that can change these settings, in Full details and as text too", () => {
+    // The C-770UZ's sharpness set below 0; EXIF says Normal, Normal and Soft.
+    const recipe = exifLevelsRecipe("C770UZ", [0, 0, 1]);
+    const t = text(<SimpleView recipe={recipe} />);
+    expect(t).toContain("Picture settings This camera has no picture modes.");
+    expect(t).toMatch(/Settings Saturation Normal Sharpness Soft Contrast Normal Exposure Comp/);
+    expect(text(<FullView recipe={recipe} />)).toContain(
+      "Picture settings Saturation Normal Contrast Normal Sharpness Soft Exposure",
+    );
+    expect(recipeText(recipe).split("\n").slice(1, 4)).toEqual([
+      "Saturation: Normal",
+      "Contrast: Normal",
+      "Sharpness: Soft",
+    ]);
+    // One that can't change them writes the same EXIF tags, as Normal on every shot.
+    const fe190 = exifLevelsRecipe("FE190/X750", [0, 0, 0]);
+    expect(text(<SimpleView recipe={fe190} />)).toContain("Picture mode Not recorded");
+    expect(text(<FullView recipe={fe190} />)).not.toContain("Sharpness");
+    expect(recipeText(fe190)).not.toContain("Sharpness");
   });
 
   it("keeps an older compact's scene mode and one-touch white balance to Full details", () => {

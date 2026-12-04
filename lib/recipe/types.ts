@@ -108,6 +108,7 @@ export interface ArtProfile {
  * maker note: `contrastLevel` and `sharpnessLevel` in place of the ranged settings. The C-5050Z,
  * C-7070WZ, C-8080WZ and SP-350 keep a setting's step in DataDump where it's been found, and
  * otherwise have EXIF's Low, Normal or High for it: the `…Level` fields again, saturation included.
+ * The C-770UZ, SP-550UZ and other compacts in EXIF_LEVEL_CAMERAS have only EXIF's, for all three.
  */
 export interface PictureSettingsProfile extends ProfileBase {
   kind: "pictureSettings";
@@ -123,7 +124,7 @@ export interface PictureSettingsProfile extends ProfileBase {
   contrastLevel?: Choice;
   /** Hard, Normal or Soft, with no range for the same reasons. */
   sharpnessLevel?: Choice;
-  /** High, Normal or Low, from EXIF on the cameras that keep their settings in DataDump. */
+  /** High, Normal or Low, from EXIF on the compacts that keep their settings in DataDump or EXIF. */
   saturationLevel?: Choice;
   /**
    * True when the camera's black and white mode was on. Every camera of the time records it, so

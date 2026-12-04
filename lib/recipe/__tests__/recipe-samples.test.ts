@@ -75,6 +75,33 @@ const STEPS_IN_DATA_DUMP: Record<string, DataDumpSetting[]> = {
 };
 
 /**
+ * The compacts that record contrast, saturation and sharpness only as EXIF's summary (#66), by EXIF
+ * Model: those whose manual or reviews say they can change all three. Other compacts write the
+ * summary too, but can't change these settings, so the recipe leaves it out.
+ */
+const SUMMARY_ONLY = new Set([
+  "C730UZ",
+  "C740UZ",
+  "C750UZ",
+  "C755UZ",
+  "C760UZ",
+  "C765UZ",
+  "C770UZ",
+  "C4100Z,C4000Z",
+  "C5060WZ",
+  "C55Z,C5500Z",
+  "C70Z,C7000Z",
+  "SP310",
+  "SP320",
+  "SP500UZ",
+  "SP510UZ",
+  "SP550UZ",
+  "SP560UZ",
+  "SP565UZ",
+  "SP570UZ",
+]);
+
+/**
  * Imaging Resource's test shots of those cameras, with the setting and step each one's caption
  * gives. Checked when the shot is in samples/.
  */
@@ -111,6 +138,24 @@ const CAPTIONED_STEPS: Record<string, [DataDumpSetting, number]> = {
   "older-compacts/imaging-resource_8080FARSH7.JPG": ["sharpness", 5],
   "older-compacts/imaging-resource_SP35DBCON5.JPG": ["contrast", 5],
   "older-compacts/imaging-resource_SP35FARSAT5.JPG": ["saturation", 5],
+  // Compacts that summarize their settings only in EXIF (#66).
+  "older-compacts/imaging-resource_C56FARCON11.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_C56FARSAT01.JPG": ["saturation", -5],
+  "older-compacts/imaging-resource_C56FARS03.JPG": ["sharpness", -3],
+  "older-compacts/imaging-resource_C7KFARCON2.JPG": ["contrast", -3],
+  "older-compacts/imaging-resource_C7KFARSAT6.JPG": ["saturation", 3],
+  "older-compacts/imaging-resource_C7KFARSH1.JPG": ["sharpness", -5],
+  "older-compacts/imaging-resource_C765DBCON1.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_C765DBSAT7.JPG": ["saturation", 5],
+  "older-compacts/imaging-resource_C77DBCON1.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_C77FARCON2.JPG": ["contrast", -3],
+  "older-compacts/imaging-resource_C77FARSAT7.JPG": ["saturation", 5],
+  "older-compacts/imaging-resource_C77FARS3.JPG": ["sharpness", -1],
+  "older-compacts/imaging-resource_C77FARS6.JPG": ["sharpness", 3],
+  "older-compacts/imaging-resource_SP31DBCON7.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_SP31DBSAT1.JPG": ["saturation", -5],
+  "older-compacts/imaging-resource_SP31RESSH1.JPG": ["sharpness", -5],
+  "older-compacts/imaging-resource_SP31RESSH5.JPG": ["sharpness", 1],
 };
 
 /**
@@ -218,17 +263,19 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       ? runExiftool(["-a", "-u", "-D", "-G5", "-MakerNotes:all"], withoutCameraSettings)
       : new Map();
   /**
-   * EXIF's own Contrast, Saturation and Sharpness, which the cameras in DATA_DUMP_MODELS (none of
-   * them with CameraSettings) summarize their settings in. Run apart, as adding them to the run
-   * above would put them in exiftoolSection's slices, and with a second -q, so the maker-note
-   * warnings the runs above print aren't printed twice.
+   * EXIF's own Contrast, Saturation and Sharpness, which the cameras in STEPS_IN_DATA_DUMP and
+   * SUMMARY_ONLY summarize their settings in, for every photo without a picture mode (the SP-550UZ
+   * and some others have CameraSettings). Run apart, as adding them to the run above would put them
+   * in exiftoolSection's slices, and with a second -q, so the maker-note warnings the runs above
+   * print aren't printed twice.
    */
+  const withoutPictureMode = sampleFiles.filter((file) => {
+    const record = exiftool.get(file);
+    return record !== undefined && !("Olympus:PictureMode" in record);
+  });
   const exifSummaries =
-    withoutCameraSettings.length > 0
-      ? runExiftool(
-          ["-q", "-G1", "-ExifIFD:Contrast", "-ExifIFD:Saturation", "-ExifIFD:Sharpness"],
-          withoutCameraSettings,
-        )
+    withoutPictureMode.length > 0
+      ? runExiftool(["-q", "-G1", "-ExifIFD:Contrast", "-ExifIFD:Saturation", "-ExifIFD:Sharpness"], withoutPictureMode)
       : new Map();
 
   describe.each(Object.entries(CAPTIONED_STEPS).filter(([file]) => sampleFiles.includes(file)))(
@@ -300,8 +347,14 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     const mainSharpness = () => printedMain("Sharpness", 0x100f);
     /** Whether black and white mode was on; every camera with an "OLYMP" maker note records it. */
     const blackAndWhite = () => printedMain("BWMode", 0x0203) === "On";
-    /** Whether the camera keeps its settings in DataDump, and summarizes them in EXIF. */
-    const keepsDataDump = () => (exif.model ?? "") in STEPS_IN_DATA_DUMP;
+    /**
+     * For a camera that summarizes its settings in EXIF, those it keeps a step of in DataDump (none
+     * on the SUMMARY_ONLY compacts). Undefined for any other camera.
+     */
+    const stepsInDataDump = (): DataDumpSetting[] | undefined => {
+      const model = exif.model ?? "";
+      return STEPS_IN_DATA_DUMP[model] ?? (SUMMARY_ONLY.has(model) ? [] : undefined);
+    };
     /** EXIF's Contrast, Saturation or Sharpness as ExifTool prints it: Low, Normal, High (Soft, Hard). */
     const exifSummary = (name: string): string | undefined => {
       const value = exifSummaries.get(file)?.[`ExifIFD:${name}`];
@@ -327,10 +380,11 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     it("picture mode and profile kind", () => {
       if (printedIfAny("PictureMode") === undefined) {
         // A camera without picture modes: picture settings if it can change any in CameraSettings,
-        // records contrast or sharpness in the main maker note, keeps them in DataDump and
-        // summarizes them in EXIF, or was in black and white mode.
+        // records contrast or sharpness in the main maker note, keeps them in DataDump or can change
+        // them and summarizes them in EXIF, or was in black and white mode.
         const summarized =
-          keepsDataDump() && ["Contrast", "Saturation", "Sharpness"].some((name) => exifSummary(name) !== undefined);
+          stepsInDataDump() !== undefined &&
+          ["Contrast", "Saturation", "Sharpness"].some((name) => exifSummary(name) !== undefined);
         const settings =
           cameraSettingsSettable() ||
           mainContrast() !== undefined ||
@@ -401,9 +455,9 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
         }
         case "pictureSettings": {
           expect(p.blackAndWhite).toBe(blackAndWhite() || undefined);
-          if (keepsDataDump()) {
+          const steps = stepsInDataDump();
+          if (steps) {
             // A step for each setting the camera keeps one of in DataDump, and only for those.
-            const steps = STEPS_IN_DATA_DUMP[exif.model!];
             expect(p.contrast !== undefined, "contrast step").toBe(steps.includes("contrast"));
             expect(p.sharpness !== undefined, "sharpness step").toBe(steps.includes("sharpness"));
             expect(p.saturation).toBeUndefined();
