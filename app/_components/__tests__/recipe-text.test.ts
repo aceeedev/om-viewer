@@ -296,6 +296,24 @@ describe("recipeText", () => {
     expectPlainRecipe(text);
   });
 
+  it("writes a setting by name in its slider's place, where the camera has a step for another", () => {
+    // The C-7070WZ: a sharpness step from DataDump, and EXIF's names for its saturation and contrast.
+    const text = recipeText(
+      recipe(
+        {
+          kind: "pictureSettings",
+          mode: { id: -1, label: "Unknown" },
+          saturationLevel: { id: 0, label: "Normal" },
+          contrastLevel: { id: 2, label: "High" },
+          sharpness: r(5),
+        },
+        { camera: { make: "OLYMPUS IMAGING CORP.", model: "C7070WZ" }, rawBlock: "main" },
+      ),
+    );
+    expect(text.split("\n").slice(1)).toEqual(["Saturation: Normal", "Contrast: High", "Sharpness: +5"]);
+    expectPlainRecipe(text);
+  });
+
   it("writes an Art filter without Highlight & Shadow, which doesn't apply to it", () => {
     const text = recipeText(
       recipe(
