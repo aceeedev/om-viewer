@@ -23,6 +23,11 @@ export const MainTag = {
    * and SP series and some μ models). ExifTool names 0x101a the same.
    */
   SerialNumber: 0x0404,
+  /**
+   * A block of the camera's processing values, which ExifTool doesn't decode. The C-5050Z, C-7070WZ
+   * and C-8080WZ keep a setting there (see DATA_DUMP_CAMERAS).
+   */
+  DataDump: 0x0f00,
   Sharpness: 0x100f,
   WBMode: 0x1015,
   /** The body's serial number on the E-10, E-20 and earlier compacts (the C-720UZ, X-1 and μ-10D). */
@@ -275,6 +280,68 @@ export const SHARPNESS_LEVELS: Record<number, string> = {
   1: "Hard",
   2: "Soft",
 };
+
+/**
+ * EXIF's own Contrast (0xa408) and Saturation (0xa409), a three-way summary most cameras write.
+ * The C-5050Z, C-7070WZ, C-8080WZ and SP-350 write Low for −1 to −5 and High for +1 to +5
+ * (checked on every step of Imaging Resource's captioned test shots, issue #62).
+ */
+export const EXIF_LEVELS: Record<number, string> = {
+  0: "Normal",
+  1: "Low",
+  2: "High",
+};
+
+/** EXIF's own Sharpness (0xa40a), a three-way summary like EXIF_LEVELS. */
+export const EXIF_SHARPNESS_LEVELS: Record<number, string> = {
+  0: "Normal",
+  1: "Soft",
+  2: "Hard",
+};
+
+/** Where a camera keeps one setting in DataDump: a value of `zero + perStep × step`. */
+export interface DataDumpSetting {
+  offset: number;
+  /** 1 for a byte, 2 for a big-endian u16, whatever the maker note's byte order. */
+  size: 1 | 2;
+  zero: number;
+  perStep: number;
+  /** Set when the steps rest on a reading of the test shots' captions that isn't confirmed. */
+  unverified?: true;
+}
+
+export interface DataDumpCamera {
+  /** The length of the camera's DataDump. Another length would be another layout. */
+  length: number;
+  contrast?: DataDumpSetting;
+  sharpness?: DataDumpSetting;
+}
+
+/**
+ * The cameras that keep contrast, saturation and sharpness in DataDump (main 0x0f00) rather than
+ * in tags ExifTool decodes (issue #62), by EXIF Model. Every setting goes from −5 to +5 (Imaging
+ * Resource's test shots and the cameras' specs).
+ *
+ * The values were found by comparing Imaging Resource's test shots, each captioned with the step
+ * it was shot at. Each one here agrees with EXIF's three-way summary on every test shot of its
+ * camera, at every ISO. Only these are stored as a step: the rest are values the camera works out
+ * from the setting (a color matrix for saturation, a tone curve for contrast), or that change with
+ * the ISO too (the C-5050Z's sharpness). Those settings, and all of the SP-350's, are read from
+ * EXIF's summary instead.
+ */
+export const DATA_DUMP_CAMERAS: Record<string, DataDumpCamera> = {
+  C5050Z: { length: 254, contrast: { offset: 0x0b1, size: 1, zero: 91, perStep: 4 } },
+  C7070WZ: { length: 734, sharpness: { offset: 0x0a4, size: 2, zero: 58, perStep: 6 } },
+  // Unverified: Imaging Resource captions the seven sharpness shots −3 to +3, but the values only
+  // fit the steps the C-7070WZ's seven are captioned with (−5, −3, −1, 0, +1, +3, +5), and the
+  // C-8080WZ goes to ±5 too. Its saturation's color matrix moves by 5% a step only on that reading,
+  // as the C-5050Z's does.
+  C8080WZ: { length: 494, sharpness: { offset: 0x0a4, size: 2, zero: 10, perStep: 1, unverified: true } },
+  SP350: { length: 1502 },
+};
+
+/** The range of every DATA_DUMP_CAMERAS setting. */
+export const DATA_DUMP_RANGE = { min: -5, max: 5 };
 
 /**
  * WBMode (main 0x1015), keyed by its values as ExifTool does: the kind (1 Auto, 2 a preset, 3

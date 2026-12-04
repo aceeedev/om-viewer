@@ -6,7 +6,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readPhotoMetadata, type ExifBasics, type MakerNoteHeader } from "@/lib/exif";
-import { buildRecipe, type Gradation, type Profile, type Ranged, type Recipe, type ToneLevels } from "@/lib/recipe";
+import {
+  buildRecipe,
+  type Choice,
+  type Gradation,
+  type Profile,
+  type Ranged,
+  type Recipe,
+  type ToneLevels,
+} from "@/lib/recipe";
 import {
   exiftoolSection,
   runExiftool,
@@ -51,6 +59,29 @@ function expectSetting(ours: Ranged | undefined, printed: string | undefined, in
   const theirs = printed === undefined ? undefined : parseRanged(printed);
   const settable = theirs && (!inProfile || theirs.max > theirs.min) ? theirs : undefined;
   expect(ours && { value: ours.value, min: ours.min, max: ours.max }).toEqual(settable);
+}
+
+/** The cameras that keep their settings in DataDump, and EXIF's summary of them (#62), by EXIF Model. */
+const DATA_DUMP_MODELS = new Set(["C5050Z", "C7070WZ", "C8080WZ", "SP350"]);
+
+/**
+ * A setting such a camera keeps in DataDump: a step on the side of 0 that EXIF's summary says
+ * (`below` for −1 to −5, "Normal" for 0, `above` for +1 to +5), or where there's no step, the
+ * summary itself.
+ */
+function expectStepOrSummary(
+  step: Ranged | undefined,
+  level: Choice | undefined,
+  summary: string | undefined,
+  [below, above]: [string, string],
+) {
+  if (step === undefined) {
+    expect(level?.label).toBe(summary);
+    return;
+  }
+  expect(level).toBeUndefined();
+  const side = summary === undefined ? undefined : { [below]: -1, Normal: 0, [above]: 1 }[summary];
+  expect(Math.sign(step.value), `step ${step.value} with EXIF's ${summary}`).toBe(side);
 }
 
 /**
@@ -137,6 +168,19 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     withoutCameraSettings.length > 0
       ? runExiftool(["-a", "-u", "-D", "-G5", "-MakerNotes:all"], withoutCameraSettings)
       : new Map();
+  /**
+   * EXIF's own Contrast, Saturation and Sharpness, which the cameras in DATA_DUMP_MODELS (none of
+   * them with CameraSettings) summarize their settings in. Run apart, as adding them to the run
+   * above would put them in exiftoolSection's slices, and with a second -q, so the maker-note
+   * warnings the runs above print aren't printed twice.
+   */
+  const exifSummaries =
+    withoutCameraSettings.length > 0
+      ? runExiftool(
+          ["-q", "-G1", "-ExifIFD:Contrast", "-ExifIFD:Saturation", "-ExifIFD:Sharpness"],
+          withoutCameraSettings,
+        )
+      : new Map();
 
   describe.each(sampleFiles)("%s", (file) => {
     let recipe: Recipe;
@@ -180,6 +224,13 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     const mainSharpness = () => printedMain("Sharpness", 0x100f);
     /** Whether black and white mode was on; every camera with an "OLYMP" maker note records it. */
     const blackAndWhite = () => printedMain("BWMode", 0x0203) === "On";
+    /** Whether the camera keeps its settings in DataDump, and summarizes them in EXIF. */
+    const keepsDataDump = () => DATA_DUMP_MODELS.has(exif.model ?? "");
+    /** EXIF's Contrast, Saturation or Sharpness as ExifTool prints it: Low, Normal, High (Soft, Hard). */
+    const exifSummary = (name: string): string | undefined => {
+      const value = exifSummaries.get(file)?.[`ExifIFD:${name}`];
+      return value === undefined ? undefined : String(value);
+    };
     /** The value of whichever of these tag names this exiftool version uses. */
     const printedAny = (names: string[]): string => {
       const tag = section.find((t) => names.some((name) => t.key === `Olympus:${name}`));
@@ -200,9 +251,16 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
     it("picture mode and profile kind", () => {
       if (printedIfAny("PictureMode") === undefined) {
         // A camera without picture modes: picture settings if it can change any in CameraSettings,
-        // records contrast or sharpness in the main maker note, or was in black and white mode.
+        // records contrast or sharpness in the main maker note, keeps them in DataDump and
+        // summarizes them in EXIF, or was in black and white mode.
+        const summarized =
+          keepsDataDump() && ["Contrast", "Saturation", "Sharpness"].some((name) => exifSummary(name) !== undefined);
         const settings =
-          cameraSettingsSettable() || mainContrast() !== undefined || mainSharpness() !== undefined || blackAndWhite();
+          cameraSettingsSettable() ||
+          mainContrast() !== undefined ||
+          mainSharpness() !== undefined ||
+          summarized ||
+          blackAndWhite();
         expect(recipe.profile.kind).toBe(settings ? "pictureSettings" : "unknown");
         expect(recipe.profile.mode).toEqual({ id: -1, label: "Unknown" });
         return;
@@ -266,6 +324,15 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
           break;
         }
         case "pictureSettings": {
+          expect(p.blackAndWhite).toBe(blackAndWhite() || undefined);
+          if (keepsDataDump()) {
+            // ExifTool doesn't decode DataDump, so a step is checked against EXIF's summary.
+            expectStepOrSummary(p.contrast, p.contrastLevel, exifSummary("Contrast"), ["Low", "High"]);
+            expect(p.saturationLevel?.label).toBe(exifSummary("Saturation"));
+            expectStepOrSummary(p.sharpness, p.sharpnessLevel, exifSummary("Sharpness"), ["Soft", "Hard"]);
+            break;
+          }
+          expect(p.saturationLevel).toBeUndefined();
           expectSetting(p.saturation, printedIfAny("CustomSaturation"), true);
           expectSetting(p.contrast, printedIfAny("ContrastSetting"), true);
           expectSetting(p.sharpness, printedIfAny("SharpnessSetting"), true);
@@ -277,7 +344,6 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
           const fromMain = cameraSettingsSettable() ? undefined : { contrast: mainContrast(), sharpness: mainSharpness() };
           expect(p.contrastLevel?.label).toBe(fromMain?.contrast);
           expect(p.sharpnessLevel?.label).toBe(fromMain?.sharpness);
-          expect(p.blackAndWhite).toBe(blackAndWhite() || undefined);
           break;
         }
         case "unknown":
