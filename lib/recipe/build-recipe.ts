@@ -13,6 +13,7 @@ import {
   DATA_DUMP_RANGE,
   type DataDumpSetting,
   E1_SATURATIONS,
+  EXIF_LEVEL_CAMERAS,
   EXIF_LEVELS,
   EXIF_SHARPNESS_LEVELS,
   FILM_GRAIN,
@@ -171,7 +172,7 @@ function artFilterId(cs: Ifd): number {
 /**
  * `main` is the main maker-note IFD, where the E-10, E-20 and some older compacts keep their
  * settings, and `exifIfd` holds EXIF's summary of the settings the C-5050Z and others keep in
- * DataDump.
+ * DataDump, and of those other compacts record nowhere else.
  */
 function readProfile(
   cs: Ifd,
@@ -201,7 +202,8 @@ function readProfile(
     const settings =
       readPictureSettings(cs, gradation, model) ??
       readMainNoteSettings(main, mode) ??
-      readDataDumpSettings(main, exifIfd, model, mode);
+      readDataDumpSettings(main, exifIfd, model, mode) ??
+      readExifLevelSettings(exifIfd, model, mode);
     // Black and white mode turns the shot monochrome whatever else is set, so it's a setting of
     // its own, even on a camera that records no others.
     if (int(main, MainTag.BWMode) === BW_MODE_ON) {
@@ -341,16 +343,43 @@ function readDataDumpSettings(
     entry?.value.kind === "bytes" && entry.value.bytes.length === camera.length ? entry.value.bytes : undefined;
   const contrast = dataDumpStep(dump, camera.contrast);
   const sharpness = dataDumpStep(dump, camera.sharpness);
-  const level = (tag: number, labels: Record<number, string>) => choice(int(exifIfd, tag), labels);
+  const levels = exifLevels(exifIfd);
   const settings = {
     contrast,
-    contrastLevel: contrast ? undefined : level(ExifTag.Contrast, EXIF_LEVELS),
-    saturationLevel: level(ExifTag.Saturation, EXIF_LEVELS),
+    contrastLevel: contrast ? undefined : levels.contrastLevel,
+    saturationLevel: levels.saturationLevel,
     sharpness,
-    sharpnessLevel: sharpness ? undefined : level(ExifTag.Sharpness, EXIF_SHARPNESS_LEVELS),
+    sharpnessLevel: sharpness ? undefined : levels.sharpnessLevel,
   };
   if (Object.values(settings).every((setting) => setting === undefined)) return undefined;
   return { kind: "pictureSettings", mode, ...settings };
+}
+
+/**
+ * The settings of a compact in EXIF_LEVEL_CAMERAS (the C-770UZ, SP-550UZ and others), from EXIF's
+ * Low, Normal or High. Undefined for any other camera, or when EXIF has none of them.
+ */
+function readExifLevelSettings(
+  exifIfd: Ifd,
+  model: string | undefined,
+  mode: PictureMode,
+): PictureSettingsProfile | undefined {
+  if (model === undefined || !EXIF_LEVEL_CAMERAS.has(model)) return undefined;
+  const levels = exifLevels(exifIfd);
+  if (Object.values(levels).every((level) => level === undefined)) return undefined;
+  return { kind: "pictureSettings", mode, ...levels };
+}
+
+/** EXIF's own Contrast, Saturation and Sharpness: Low, Normal or High (Soft or Hard for sharpness). */
+function exifLevels(
+  exifIfd: Ifd,
+): Pick<PictureSettingsProfile, "contrastLevel" | "saturationLevel" | "sharpnessLevel"> {
+  const level = (tag: number, labels: Record<number, string>) => choice(int(exifIfd, tag), labels);
+  return {
+    contrastLevel: level(ExifTag.Contrast, EXIF_LEVELS),
+    saturationLevel: level(ExifTag.Saturation, EXIF_LEVELS),
+    sharpnessLevel: level(ExifTag.Sharpness, EXIF_SHARPNESS_LEVELS),
+  };
 }
 
 /** A setting's step in DataDump, or undefined when the value there isn't one of the camera's steps. */

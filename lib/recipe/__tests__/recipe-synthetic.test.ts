@@ -311,6 +311,14 @@ describe("buildRecipe on synthetic maker notes", () => {
       });
     });
 
+    /** EXIF's three-way Contrast, Saturation and Sharpness: 0 is Normal, 1 Low (Soft), 2 High (Hard). */
+    const exifLevels = (contrast: number, saturation: number, sharpness: number): Field[] => [
+      { tag: 0xa408, type: "u16", value: [contrast] },
+      { tag: 0xa409, type: "u16", value: [saturation] },
+      { tag: 0xa40a, type: "u16", value: [sharpness] },
+    ];
+    const unknownMode = { id: -1, label: "Unknown" };
+
     describe("that keeps its settings in DataDump", () => {
       /** A DataDump (main 0x0f00) of `length` zero bytes, with `bytes` written from `offset` on. */
       const dataDump = (length: number, offset = 0, ...bytes: number[]): Field => {
@@ -318,12 +326,6 @@ describe("buildRecipe on synthetic maker notes", () => {
         value.set(bytes, offset);
         return { tag: 0x0f00, type: "undefined", value };
       };
-      /** EXIF's three-way Contrast, Saturation and Sharpness: 0 is Normal, 1 Low (Soft), 2 High (Hard). */
-      const exifLevels = (contrast: number, saturation: number, sharpness: number): Field[] => [
-        { tag: 0xa408, type: "u16", value: [contrast] },
-        { tag: 0xa409, type: "u16", value: [saturation] },
-        { tag: 0xa40a, type: "u16", value: [sharpness] },
-      ];
       /** A photo with no CameraSettings, as these cameras write it, with these main and EXIF fields. */
       const dataDumpRecipe = (model: string, mainFields: Field[], exifFields: Field[] = []): Recipe => {
         const jpeg = buildOmJpeg({ ...olymp, model, cameraSettings: null, equipment: null, mainFields, exifFields });
@@ -331,7 +333,6 @@ describe("buildRecipe on synthetic maker notes", () => {
         if (!result.ok) throw new Error(result.error.message);
         return buildRecipe(result.metadata);
       };
-      const unknownMode = { id: -1, label: "Unknown" };
 
       it("reads the C-5050Z's contrast step, and its saturation and sharpness from EXIF", () => {
         const recipe = dataDumpRecipe("C5050Z", [dataDump(254, 0x0b1, 91 - 4 * 3)], exifLevels(1, 2, 1));
@@ -392,6 +393,66 @@ describe("buildRecipe on synthetic maker notes", () => {
         // Other compacts write EXIF's summary too, but many can't change these settings (issue #66).
         const other = dataDumpRecipe("C2040Z", [dataDump(254, 0x0b1, 91)], exifLevels(1, 1, 1));
         expect(other.profile).toEqual({ kind: "unknown", mode: unknownMode });
+      });
+    });
+
+    describe("that records its settings only in EXIF's summary", () => {
+      /**
+       * A photo from a compact with these EXIF fields: with no CameraSettings, as the C-770UZ
+       * writes it, or with CameraSettings that hold none of these settings, as the SP-550UZ's do.
+       */
+      const levelsRecipe = (model: string, exifFields: Field[], options: OmJpegOptions = {}): Recipe => {
+        const jpeg = buildOmJpeg({ ...olymp, model, cameraSettings: null, equipment: null, exifFields, ...options });
+        const result = parseJpeg(jpeg);
+        if (!result.ok) throw new Error(result.error.message);
+        return buildRecipe(result.metadata);
+      };
+
+      it("reads all three on the compacts that can change them", () => {
+        expect(levelsRecipe("C770UZ", exifLevels(1, 2, 1)).profile).toEqual({
+          kind: "pictureSettings",
+          mode: unknownMode,
+          contrastLevel: { id: 1, label: "Low" },
+          saturationLevel: { id: 2, label: "High" },
+          sharpnessLevel: { id: 1, label: "Soft" },
+        });
+        const scene: Field = { tag: 0x0509, type: "u16", value: [0] };
+        const sp550 = levelsRecipe("SP550UZ", exifLevels(2, 0, 2), { cameraSettings: [scene] });
+        expect(sp550.profile).toEqual({
+          kind: "pictureSettings",
+          mode: unknownMode,
+          contrastLevel: { id: 2, label: "High" },
+          saturationLevel: { id: 0, label: "Normal" },
+          sharpnessLevel: { id: 2, label: "Hard" },
+        });
+      });
+
+      it("leaves out a setting EXIF doesn't have, and has no picture settings with none", () => {
+        const sharpnessOnly: Field[] = [{ tag: 0xa40a, type: "u16", value: [0] }];
+        expect(levelsRecipe("SP310", sharpnessOnly).profile).toEqual({
+          kind: "pictureSettings",
+          mode: unknownMode,
+          contrastLevel: undefined,
+          saturationLevel: undefined,
+          sharpnessLevel: { id: 0, label: "Normal" },
+        });
+        expect(levelsRecipe("SP310", []).profile).toEqual({ kind: "unknown", mode: unknownMode });
+      });
+
+      it("keeps black and white mode alongside them", () => {
+        const bw: Field = { tag: 0x0203, type: "u16", value: [1] };
+        expect(levelsRecipe("C70Z,C7000Z", exifLevels(0, 0, 0), { mainFields: [bw] }).profile).toMatchObject({
+          kind: "pictureSettings",
+          saturationLevel: { label: "Normal" },
+          blackAndWhite: true,
+        });
+      });
+
+      it("reads only these cameras, as other compacts can't change these settings", () => {
+        for (const model of ["FE190/X750", "u1000/S1000", "SP700", "C745UZ"]) {
+          const recipe = levelsRecipe(model, exifLevels(1, 1, 1));
+          expect(recipe.profile, model).toEqual({ kind: "unknown", mode: unknownMode });
+        }
       });
     });
   });
