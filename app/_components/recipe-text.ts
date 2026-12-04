@@ -137,9 +137,9 @@ function profileLines(profile: Profile): { screen: Line[]; settings: Line[] } {
     case "pictureSettings": {
       const { saturation, modifiedSaturation, saturationLevel, contrastLevel, sharpnessLevel } = profile;
       // A setting recorded by name, with no range, where its step isn't: contrast and sharpness on
-      // the E-10, E-20 and some older compacts, and EXIF's Low, Normal or High on the C-5050Z and
-      // others. Each in its slider's place, as a camera can have a step for one and a name for
-      // another.
+      // the E-10, E-20 and some older compacts, and EXIF's Low, Normal or High on the C-5050Z,
+      // C-770UZ and other compacts. Each in its slider's place, as a camera can have a step for one
+      // and a name for another.
       const byName = (label: string, level: Choice | undefined): Line => level && [label, level.label];
       return {
         screen: [],

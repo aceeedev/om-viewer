@@ -97,7 +97,8 @@ export function MonotonePanel({ profile, recipe }: { profile: MonotoneProfile; r
  * and sharpness, with saturation by its step names on the E-1 (CS0 to CS4). A setting recorded
  * only by name, with no range for a slider, is a row of text: contrast and sharpness on the E-10,
  * E-20 and some older compacts, and on the C-5050Z, C-7070WZ, C-8080WZ and SP-350 any setting
- * whose step isn't known, as EXIF's Low, Normal or High.
+ * whose step isn't known, as EXIF's Low, Normal or High. The C-770UZ, SP-550UZ and other compacts
+ * in EXIF_LEVEL_CAMERAS have EXIF's names for all three.
  */
 export function PictureSettingsPanel({ profile, recipe }: { profile: PictureSettingsProfile; recipe: Recipe }) {
   const { saturation, modifiedSaturation, saturationLevel, sharpnessLevel, contrastLevel } = profile;
