@@ -17,6 +17,7 @@ export const MakerNoteTag = {
   CameraSettings: 0x2020,
   RawDevelopment: 0x2030,
   RawDevelopment2: 0x2031,
+  ImageProcessing: 0x2040,
 } as const;
 
 export type MakerNoteHeader = "OM SYSTEM" | "OLYMPUS" | "OLYMP";
@@ -36,6 +37,8 @@ export interface OlympusMakerNote {
    * keeps the camera's (issue #53). Holds them only when its tag 0x0001 is 1.
    */
   rawDevelopment2?: Ifd;
+  /** The camera's image processing values, among them the aspect ratio it was set to (issue #75). */
+  imageProcessing?: Ifd;
 }
 
 export type MakerNoteResult =
@@ -89,6 +92,7 @@ export function parseOlympusMakerNote(tiff: ByteReader, start: number): MakerNot
       cameraSettings: readSubIfd(r, main, MakerNoteTag.CameraSettings),
       rawDevelopment: readSubIfd(r, main, MakerNoteTag.RawDevelopment),
       rawDevelopment2: readSubIfd(r, main, MakerNoteTag.RawDevelopment2),
+      imageProcessing: readSubIfd(r, main, MakerNoteTag.ImageProcessing),
     },
   };
 }
