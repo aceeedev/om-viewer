@@ -201,6 +201,8 @@ export interface Processing {
   customSaturation?: Ranged;
   contrastSetting?: Ranged;
   sharpnessSetting?: Ranged;
+  /** The aspect ratio the camera was set to, by ExifTool's name: "3:2", or "6:6" for square. */
+  aspectRatio?: Choice;
 }
 
 export interface Exposure {

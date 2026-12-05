@@ -2,6 +2,7 @@ import { entryText, ExifTag, type Ifd, type IfdEntry, type PhotoMetadata } from 
 import {
   ART_FILTER_EFFECTS,
   ART_FILTERS,
+  ASPECT_RATIOS,
   BW_FILTERS,
   BW_MODE_ON,
   CAMERA_SETTINGS_TAG_NAMES,
@@ -20,6 +21,7 @@ import {
   FILM_GRAIN,
   GRADATION_SELECTION,
   GRADATIONS,
+  ImageProcessingTag,
   MAIN_SCENE_MODES,
   MAIN_TAG_NAMES,
   MainTag,
@@ -98,7 +100,7 @@ export function buildRecipe(metadata: PhotoMetadata): Recipe {
     profile: readProfile(cs, gradation, exif.model, main, metadata.exifIfd),
     tone: readTone(ints(cs, Tag.ToneLevel)),
     whiteBalance: readWhiteBalance(cs, main, hasKeepWarmColor),
-    processing: readProcessing(cs, gradation),
+    processing: readProcessing(cs, gradation, metadata.makerNote.imageProcessing),
     exposure: {
       exposureTime: exif.exposureTime,
       fNumber: exif.fNumber,
@@ -522,7 +524,8 @@ function readFineTune(values: number[] | undefined): WhiteBalanceFineTune | unde
   };
 }
 
-function readProcessing(cs: Ifd, gradation: Gradation | undefined): Processing {
+/** `imageProcessing` is the ImageProcessing block, which holds the aspect ratio; none for OM Workspace's development. */
+function readProcessing(cs: Ifd, gradation: Gradation | undefined, imageProcessing?: Ifd): Processing {
   const noiseReduction = int(cs, Tag.NoiseReduction);
   const onOff = (tag: number) => {
     const v = int(cs, tag);
@@ -538,7 +541,19 @@ function readProcessing(cs: Ifd, gradation: Gradation | undefined): Processing {
     customSaturation: rangedAt(ints(cs, Tag.CustomSaturation)),
     contrastSetting: rangedAt(ints(cs, Tag.ContrastSetting)),
     sharpnessSetting: rangedAt(ints(cs, Tag.SharpnessSetting)),
+    aspectRatio: imageProcessing && readAspectRatio(imageProcessing),
   };
+}
+
+/**
+ * The aspect ratio the camera was set to (issue #75). Its ID packs its two values as readWBMode's
+ * does: 0x0202 for "2 2", 3:2. Undefined for the 0 0 OM Workspace's exports write.
+ */
+function readAspectRatio(imageProcessing: Ifd): Choice | undefined {
+  const values = ints(imageProcessing, ImageProcessingTag.AspectRatio);
+  if (values?.length !== 2 || values.every((v) => v === 0)) return undefined;
+  const key = values.join(" ");
+  return { id: (values[0] << 8) | values[1], label: ASPECT_RATIOS[key] ?? `Unknown (${key})` };
 }
 
 /** SceneMode ID in CameraSettings of Standard, recorded when no scene mode was used. */
