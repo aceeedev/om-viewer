@@ -317,6 +317,19 @@ describe("buildRecipe on synthetic maker notes", () => {
       { tag: 0xa409, type: "u16", value: [saturation] },
       { tag: 0xa40a, type: "u16", value: [sharpness] },
     ];
+    /**
+     * EXIF's level as the recipe gives it on these compacts: its name and the steps of the −5 to +5
+     * menu it covers (Low −5 to −1, Normal ±0, High +1 to +5).
+     */
+    const exifLevel = (id: 0 | 1 | 2, label: string) => ({
+      id,
+      label,
+      steps: [
+        { from: 0, to: 0 },
+        { from: -5, to: -1 },
+        { from: 1, to: 5 },
+      ][id],
+    });
     const unknownMode = { id: -1, label: "Unknown" };
 
     describe("that keeps its settings in DataDump", () => {
@@ -340,8 +353,8 @@ describe("buildRecipe on synthetic maker notes", () => {
           kind: "pictureSettings",
           mode: unknownMode,
           contrast: { value: -3, min: -5, max: 5 },
-          saturationLevel: { id: 2, label: "High" },
-          sharpnessLevel: { id: 1, label: "Soft" },
+          saturationLevel: exifLevel(2, "High"),
+          sharpnessLevel: exifLevel(1, "Soft"),
         });
       });
 
@@ -350,8 +363,8 @@ describe("buildRecipe on synthetic maker notes", () => {
         expect(c7070.profile).toEqual({
           kind: "pictureSettings",
           mode: unknownMode,
-          contrastLevel: { id: 2, label: "High" },
-          saturationLevel: { id: 0, label: "Normal" },
+          contrastLevel: exifLevel(2, "High"),
+          saturationLevel: exifLevel(0, "Normal"),
           sharpness: { value: 5, min: -5, max: 5 },
         });
         // Unverified on the C-8080WZ, whose test shots' captions give other steps.
@@ -378,14 +391,14 @@ describe("buildRecipe on synthetic maker notes", () => {
               kind: "pictureSettings",
               mode: unknownMode,
               contrast: { value: step, min: -5, max: 5 },
-              saturationLevel: { id: 0, label: "Normal" },
-              sharpnessLevel: { id: 2, label: "Hard" },
+              saturationLevel: exifLevel(0, "Normal"),
+              sharpnessLevel: exifLevel(2, "Hard"),
             });
           }
         }
       });
 
-      it("reads contrast to +3 on the C-765UZ, C-770UZ, C-5060WZ and C-5500SZ, and EXIF's High past it", () => {
+      it("reads contrast to +3 on the C-765UZ, C-770UZ, C-5060WZ and C-5500SZ, and +4 to +5 past it", () => {
         // The value each camera writes for +5, clipped just past +3.
         const layouts: [string, number, number, number][] = [
           ["C765UZ", 494, 93, 106],
@@ -397,13 +410,19 @@ describe("buildRecipe on synthetic maker notes", () => {
           const p = dataDumpRecipe(model, [dataDump(length, 0x09d, value)], exifLevels(2, 0, 0)).profile;
           return p.kind === "pictureSettings" ? (p.contrast ?? p.contrastLevel) : undefined;
         };
+        // EXIF's High, narrowed to the steps the clipped value can be.
+        const top = { id: 2, label: "High", steps: { from: 4, to: 5 } };
         for (const [model, length, zero, clipped] of layouts) {
           expect(contrastOf(model, length, zero - 4 * 5), model).toEqual({ value: -5, min: -5, max: 5 });
           expect(contrastOf(model, length, zero + 4 * 3), model).toEqual({ value: 3, min: -5, max: 5 });
-          expect(contrastOf(model, length, clipped), model).toEqual({ id: 2, label: "High" });
-          // +4 can't be told from +5, so a value on that step's line is left to EXIF too.
-          expect(contrastOf(model, length, zero + 4 * 4), model).toEqual({ id: 2, label: "High" });
+          expect(contrastOf(model, length, clipped), model).toEqual(top);
+          // +4 can't be told from +5, so a value on that step's line is clipped too.
+          expect(contrastOf(model, length, zero + 4 * 4), model).toEqual(top);
+          // Past +5, or with no DataDump, it's a value we haven't seen: EXIF's High as it is.
+          expect(contrastOf(model, length, zero + 4 * 6), model).toEqual(exifLevel(2, "High"));
         }
+        const noDump = dataDumpRecipe("C770UZ", [], exifLevels(2, 0, 0)).profile;
+        expect(noDump.kind === "pictureSettings" && noDump.contrastLevel).toEqual(exifLevel(2, "High"));
       });
 
       it("reads the C-7000Z's sharpness step, a big-endian u16 like the C-7070WZ's", () => {
@@ -411,8 +430,8 @@ describe("buildRecipe on synthetic maker notes", () => {
         expect(recipe.profile).toEqual({
           kind: "pictureSettings",
           mode: unknownMode,
-          contrastLevel: { id: 0, label: "Normal" },
-          saturationLevel: { id: 2, label: "High" },
+          contrastLevel: exifLevel(0, "Normal"),
+          saturationLevel: exifLevel(2, "High"),
           sharpness: { value: -3, min: -5, max: 5 },
         });
       });
@@ -422,9 +441,9 @@ describe("buildRecipe on synthetic maker notes", () => {
         expect(recipe.profile).toEqual({
           kind: "pictureSettings",
           mode: unknownMode,
-          contrastLevel: { id: 0, label: "Normal" },
-          saturationLevel: { id: 2, label: "High" },
-          sharpnessLevel: { id: 2, label: "Hard" },
+          contrastLevel: exifLevel(0, "Normal"),
+          saturationLevel: exifLevel(2, "High"),
+          sharpnessLevel: exifLevel(2, "Hard"),
         });
       });
 
@@ -433,7 +452,7 @@ describe("buildRecipe on synthetic maker notes", () => {
           const p = dataDumpRecipe("C5050Z", dump, exifLevels(2, 0, 0)).profile;
           return p.kind === "pictureSettings" ? (p.contrast ?? p.contrastLevel) : undefined;
         };
-        const high = { id: 2, label: "High" };
+        const high = exifLevel(2, "High");
         expect(contrastOf([])).toEqual(high); // no DataDump
         expect(contrastOf([dataDump(253, 0x0b1, 91)])).toEqual(high); // another layout
         expect(contrastOf([dataDump(254, 0x0b1, 92)])).toEqual(high); // between steps
@@ -465,18 +484,18 @@ describe("buildRecipe on synthetic maker notes", () => {
         expect(levelsRecipe("C760UZ", exifLevels(1, 2, 1)).profile).toEqual({
           kind: "pictureSettings",
           mode: unknownMode,
-          contrastLevel: { id: 1, label: "Low" },
-          saturationLevel: { id: 2, label: "High" },
-          sharpnessLevel: { id: 1, label: "Soft" },
+          contrastLevel: exifLevel(1, "Low"),
+          saturationLevel: exifLevel(2, "High"),
+          sharpnessLevel: exifLevel(1, "Soft"),
         });
         const scene: Field = { tag: 0x0509, type: "u16", value: [0] };
         const sp550 = levelsRecipe("SP550UZ", exifLevels(2, 0, 2), { cameraSettings: [scene] });
         expect(sp550.profile).toEqual({
           kind: "pictureSettings",
           mode: unknownMode,
-          contrastLevel: { id: 2, label: "High" },
-          saturationLevel: { id: 0, label: "Normal" },
-          sharpnessLevel: { id: 2, label: "Hard" },
+          contrastLevel: exifLevel(2, "High"),
+          saturationLevel: exifLevel(0, "Normal"),
+          sharpnessLevel: exifLevel(2, "Hard"),
         });
       });
 
@@ -487,7 +506,7 @@ describe("buildRecipe on synthetic maker notes", () => {
           mode: unknownMode,
           contrastLevel: undefined,
           saturationLevel: undefined,
-          sharpnessLevel: { id: 0, label: "Normal" },
+          sharpnessLevel: exifLevel(0, "Normal"),
         });
         expect(levelsRecipe("SP310", []).profile).toEqual({ kind: "unknown", mode: unknownMode });
       });

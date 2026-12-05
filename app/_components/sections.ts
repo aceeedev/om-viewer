@@ -7,6 +7,7 @@ import {
   type Choice,
   type Gradation,
   type LabeledRange,
+  type Level,
   type PictureMode,
   type Profile,
   type Ranged,
@@ -85,6 +86,11 @@ function settable(r: Ranged | undefined): Ranged | undefined {
 
 function choice(label: string, c: Choice | undefined): Row | undefined {
   return c ? { label, value: c.label } : undefined;
+}
+
+/** A setting recorded only by name, as the steps it covers where they're known (fmt.levelText). */
+function level(label: string, named: Level | undefined): Row | undefined {
+  return named ? { label, value: fmt.levelText(named) } : undefined;
 }
 
 function gradation(g: Gradation | undefined): Row | undefined {
@@ -225,16 +231,16 @@ export function profileSections(profile: Profile): Section[] {
           rows: rows(
             profile.blackAndWhite ? { label: "Black & white", value: "On" } : undefined,
             saturationRow(profile.saturation),
-            // By name, with no range: EXIF's Low, Normal or High on the C-5050Z and others that
-            // keep their settings in DataDump, where a setting's step isn't known, and on the
-            // C-770UZ and other compacts that record them only in EXIF.
-            choice("Saturation", profile.saturationLevel),
+            // With no range: the steps EXIF's Low, Normal or High covers on the C-5050Z and others
+            // that keep their settings in DataDump, where a setting's step isn't known, and on the
+            // SP-310 and other compacts that record them only in EXIF.
+            level("Saturation", profile.saturationLevel),
             choice("Modified saturation", profile.modifiedSaturation),
             ranged("Contrast", profile.contrast),
             // By name, with no range, on the E-10, E-20 and some older compacts, and as above.
-            choice("Contrast", profile.contrastLevel),
+            level("Contrast", profile.contrastLevel),
             ranged("Sharpness", profile.sharpness),
-            choice("Sharpness", profile.sharpnessLevel),
+            level("Sharpness", profile.sharpnessLevel),
             gradation(profile.gradation),
           ),
         },

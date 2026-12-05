@@ -8,7 +8,7 @@
  * There's no Markdown, since captions and most chat apps would show it as is. Nothing that could
  * identify the photo or whose it is goes in: no file name, serial numbers, date, lens or camera code.
  */
-import type { Choice, LabeledRange, Profile, Ranged, Recipe, ToneLevels, WhiteBalance } from "@/lib/recipe";
+import type { Choice, LabeledRange, Level, Profile, Ranged, Recipe, ToneLevels, WhiteBalance } from "@/lib/recipe";
 import * as fmt from "./format";
 import { pictureModeRecorded, profileName, whiteBalanceMode } from "./sections";
 import { FILTERS } from "./simple/filter-wheel";
@@ -137,10 +137,10 @@ function profileLines(profile: Profile): { screen: Line[]; settings: Line[] } {
     case "pictureSettings": {
       const { saturation, modifiedSaturation, saturationLevel, contrastLevel, sharpnessLevel } = profile;
       // A setting recorded by name, with no range, where its step isn't: contrast and sharpness on
-      // the E-10, E-20 and some older compacts, and EXIF's Low, Normal or High on the C-5050Z,
-      // C-770UZ and other compacts. Each in its slider's place, as a camera can have a step for one
-      // and a name for another.
-      const byName = (label: string, level: Choice | undefined): Line => level && [label, level.label];
+      // the E-10, E-20 and some older compacts, and the steps EXIF's Low, Normal or High covers on
+      // the C-5050Z, SP-310 and other compacts ("-5 to -1"). Each in its slider's place, as a
+      // camera can have a step for one and a name for another.
+      const byName = (label: string, level: Level | undefined): Line => level && [label, ascii(fmt.levelText(level))];
       return {
         screen: [],
         settings: [

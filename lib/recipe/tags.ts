@@ -356,8 +356,22 @@ export const DATA_DUMP_CAMERAS: Record<string, DataDumpCamera> = {
   SP350: { length: 1502 },
 };
 
-/** The range of every DATA_DUMP_CAMERAS setting. */
-export const DATA_DUMP_RANGE = { min: -5, max: 5 };
+/**
+ * The range of contrast, saturation and sharpness on the DATA_DUMP_CAMERAS and EXIF_LEVEL_CAMERAS:
+ * −5 to +5, ±0 by default (their manuals).
+ */
+export const COMPACT_RANGE = { min: -5, max: 5 };
+
+/**
+ * The steps of COMPACT_RANGE that EXIF's Low, Normal and High (Soft, Normal, Hard for sharpness)
+ * cover, by EXIF value: Low is −5 to −1, High +1 to +5 (checked on every captioned step, issues
+ * #62, #66 and #69).
+ */
+export const EXIF_LEVEL_STEPS: Record<number, { from: number; to: number }> = {
+  0: { from: 0, to: 0 },
+  1: { from: COMPACT_RANGE.min, to: -1 },
+  2: { from: 1, to: COMPACT_RANGE.max },
+};
 
 /**
  * The older compacts that record contrast, saturation and sharpness only as EXIF's three-way
