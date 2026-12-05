@@ -176,6 +176,13 @@ function exifLevelsRecipe(
   return buildRecipe(result.metadata);
 }
 
+/** A Color Profile 1 shot with ImageProcessing's AspectRatio set to `values`: "2 2" is 3:2. */
+function aspectRecipe(values: number[]): Recipe {
+  const result = parseJpeg(buildOmJpeg({ imageProcessing: [{ tag: 0x1112, type: "u8", value: values }] }));
+  if (!result.ok) throw new Error(result.error.message);
+  return buildRecipe(result.metadata);
+}
+
 /** The settings for a picture mode ID, or "art" for an art-filter photo. */
 const modeSettings = (id: number | "art"): Field[] => (id === "art" ? art : [mode(id)]);
 
@@ -216,6 +223,32 @@ describe("SimpleView", () => {
     expect(html).toContain("clip-path:polygon(50% 0%,"); // the top corner
     expect(html.match(/<circle cx="[^"]*" cy="[^"]*" r="5.5"/g)).toHaveLength(12);
     expect(html).toContain("<title>Violet: −1</title>");
+  });
+
+  it("ends the Settings screen with the image aspect, in Full details and as text too", () => {
+    const recipe = aspectRecipe([2, 2]);
+    expect(text(<SimpleView recipe={recipe} />)).toMatch(/Exposure Comp −0\.7 \(−5 to \+5\) Image Aspect 3:2 Copy as text/);
+    expect(text(<FullView recipe={recipe} />)).toContain("Aspect ratio 3:2");
+    expect(recipeText(recipe)).toMatch(/\nExposure Compensation: -0\.7\nImage Aspect: 3:2$/);
+    // On every picture mode's Settings screen, Art and modes it doesn't know included.
+    for (const id of [12, 7, 5, 256, "art", 99] as const) {
+      const imageProcessing: Field[] = [{ tag: 0x1112, type: "u8", value: [2, 2] }];
+      const result = parseJpeg(buildOmJpeg({ cameraSettings: withFields(sampleCameraSettings, modeSettings(id)), imageProcessing }));
+      if (!result.ok) throw new Error(result.error.message);
+      const simple = text(<SimpleView recipe={buildRecipe(result.metadata)} />);
+      expect(simple, `mode ${id}`).toContain("Exposure Comp −0.7 (−5 to +5) Image Aspect 3:2 ");
+    }
+    // ExifTool's "6:6", which the PEN's and OM-3's manuals call 1:1.
+    const square = aspectRecipe([4, 4]);
+    expect(text(<SimpleView recipe={square} />)).toContain("Image Aspect 1:1");
+    expect(text(<FullView recipe={square} />)).toContain("Aspect ratio 1:1");
+    expect(recipeText(square)).toMatch(/\nImage Aspect: 1:1$/);
+    // Left out where it isn't recorded: OM Workspace's exports write 0 0, and older bodies have none.
+    for (const unrecorded of [aspectRecipe([0, 0]), syntheticRecipe([]), e1Recipe()]) {
+      expect(text(<SimpleView recipe={unrecorded} />)).not.toContain("Image Aspect");
+      expect(text(<FullView recipe={unrecorded} />)).not.toContain("Aspect ratio");
+      expect(recipeText(unrecorded)).not.toContain("Image Aspect");
+    }
   });
 
   it("ends with the Copy as text button, which Full details doesn't have", () => {

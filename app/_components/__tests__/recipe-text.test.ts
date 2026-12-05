@@ -45,6 +45,7 @@ const example = recipe(colorProfile, {
 
 /** Every setting name the text can have. */
 const LABELS = [
+  "Image Aspect",
   "Color",
   "Shading",
   "Color Filter",
@@ -95,6 +96,16 @@ describe("recipeText", () => {
       ].join("\n"),
     );
     expectPlainRecipe(recipeText(example));
+  });
+
+  it("writes the image aspect last, after exposure compensation, as the Settings screen ends", () => {
+    const text = recipeText({ ...example, processing: { aspectRatio: { id: 0x0202, label: "3:2" } } });
+    expect(text.split("\n").slice(-3)).toEqual([
+      "White Balance: Auto, A2 G0",
+      "Exposure Compensation: +0.3",
+      "Image Aspect: 3:2",
+    ]);
+    expectPlainRecipe(text);
   });
 
   it("writes a Monochrome Profile's filter, grain and toning before the tone", () => {

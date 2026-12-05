@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import type { Ranged } from "@/lib/recipe";
+import type { Ranged, Recipe } from "@/lib/recipe";
 import * as fmt from "../format";
+import { aspectRatioName } from "../sections";
 import { PanelColumn, SCREEN } from "./panel-column";
 import { UnverifiedMark } from "./panel-row";
 
@@ -165,4 +166,18 @@ const EXPOSURE_COMP = { min: -5, max: 5 };
 export function ExposureCompSlider({ ev }: { ev: number | undefined }) {
   if (ev === undefined) return null;
   return <Slider label="Exposure Comp" value={ev} {...EXPOSURE_COMP} display={fmt.evLevel(ev)} />;
+}
+
+/**
+ * The rows every picture mode's settings screen ends with: exposure compensation, then the image
+ * aspect (issue #75). Each is left out when the photo doesn't record it.
+ */
+export function ExposureAndAspectRows({ recipe }: { recipe: Recipe }) {
+  const aspect = recipe.processing.aspectRatio;
+  return (
+    <>
+      <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
+      {aspect && <SettingRow label="Image Aspect" value={aspectRatioName(aspect)} />}
+    </>
+  );
 }

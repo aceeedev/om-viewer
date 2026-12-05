@@ -19,7 +19,7 @@ import {
 import * as fmt from "../format";
 import { pictureModeRecorded } from "../sections";
 import { PanelRow } from "./panel-row";
-import { ExposureCompSlider, SettingSlider } from "./slider";
+import { ExposureAndAspectRows, SettingSlider } from "./slider";
 import { MONOTONE_FILTERS, SwatchRow, TextRow, TONING } from "./swatch-row";
 import { ToneCurvePanel } from "./tone-curve-panel";
 import { WhiteBalanceAndSliders, fineTuneUnverified } from "./white-balance-panel";
@@ -68,7 +68,7 @@ export function StandardPanel({ profile, recipe }: { profile: StandardProfile; r
         <SettingSlider label="Sharpness" setting={profile.sharpness} />
         <SettingSlider label="Contrast" setting={profile.contrast} />
         <NamedStepSlider label="Gradation" setting={gradationSetting(profile.gradation)} names={GRADATIONS} />
-        <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
+        <ExposureAndAspectRows recipe={recipe} />
       </WhiteBalanceAndSliders>
     </PanelRow>
   );
@@ -87,7 +87,7 @@ export function MonotonePanel({ profile, recipe }: { profile: MonotoneProfile; r
         <SettingSlider label="Sharpness" setting={profile.sharpness} />
         <SettingSlider label="Contrast" setting={profile.contrast} />
         <NamedStepSlider label="Gradation" setting={gradationSetting(profile.gradation)} names={GRADATIONS} />
-        <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
+        <ExposureAndAspectRows recipe={recipe} />
       </WhiteBalanceAndSliders>
     </PanelRow>
   );
@@ -125,7 +125,7 @@ export function PictureSettingsPanel({ profile, recipe }: { profile: PictureSett
         <SettingSlider label="Contrast" setting={profile.contrast} />
         {contrastLevel && <TextRow label="Contrast" value={fmt.levelText(contrastLevel)} />}
         <NamedStepSlider label="Gradation" setting={gradationSetting(profile.gradation)} names={GRADATIONS} />
-        <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
+        <ExposureAndAspectRows recipe={recipe} />
       </WhiteBalanceAndSliders>
     </PanelRow>
   );
@@ -140,7 +140,7 @@ export function ArtPanel({ profile, recipe }: { profile: ArtProfile; recipe: Rec
         {filter && <TextRow label="Art Filter" value={filter.label} />}
         {/* The camera shows no effect as "Off". */}
         {effect && <TextRow label="Effect" value={effect.id === 0 ? "Off" : effect.label} />}
-        <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
+        <ExposureAndAspectRows recipe={recipe} />
       </WhiteBalanceAndSliders>
     </PanelRow>
   );
@@ -162,7 +162,7 @@ export function UnknownModePanel({ recipe }: { recipe: Recipe }) {
       </p>
       <PanelRow unverified={fineTuneUnverified(recipe.whiteBalance)}>
         <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
-          <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
+          <ExposureAndAspectRows recipe={recipe} />
         </WhiteBalanceAndSliders>
       </PanelRow>
     </div>

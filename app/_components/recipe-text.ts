@@ -10,7 +10,7 @@
  */
 import type { Choice, LabeledRange, Level, Profile, Ranged, Recipe, ToneLevels, WhiteBalance } from "@/lib/recipe";
 import * as fmt from "./format";
-import { pictureModeRecorded, profileName, whiteBalanceMode } from "./sections";
+import { aspectRatioName, pictureModeRecorded, profileName, whiteBalanceMode } from "./sections";
 import { FILTERS } from "./simple/filter-wheel";
 import { MONOTONE_FILTERS, TONING, type Swatch } from "./simple/swatch-row";
 
@@ -191,6 +191,7 @@ export function recipeText(recipe: Recipe): string {
   const { profile } = recipe;
   const { screen, settings } = profileLines(profile);
   const ev = recipe.exposure.exposureCompensation;
+  const aspect = recipe.processing.aspectRatio;
   const lines: Line[] = [
     ...screen,
     // Highlight & Shadow doesn't apply to Art filters.
@@ -198,6 +199,8 @@ export function recipeText(recipe: Recipe): string {
     ...settings,
     whiteBalanceLine(recipe.whiteBalance),
     ev === undefined ? undefined : ["Exposure Compensation", ascii(fmt.evLevel(ev))],
+    // Last, as on the Settings screen.
+    aspect && ["Image Aspect", aspectRatioName(aspect)],
   ];
   return [
     title(recipe),

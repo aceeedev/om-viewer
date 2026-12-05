@@ -3,7 +3,7 @@ import * as fmt from "../format";
 import { PALETTE, hueStepColor } from "./color-creator";
 import { PanelColumn, SCREEN } from "./panel-column";
 import { PanelRow, UnverifiedMark } from "./panel-row";
-import { ExposureCompSlider, SettingSlider } from "./slider";
+import { ExposureAndAspectRows, SettingSlider } from "./slider";
 import { ToneCurvePanel } from "./tone-curve-panel";
 import { WhiteBalanceAndSliders, fineTuneUnverified } from "./white-balance-panel";
 import { CENTER_GRAY, colorWheelFill } from "./wheel-fill";
@@ -23,7 +23,7 @@ export function ColorCreatorPanel({ profile, recipe }: { profile: ColorCreatorPr
       <WhiteBalanceAndSliders wb={recipe.whiteBalance}>
         <SettingSlider label="Sharpness" setting={profile.sharpness} />
         <SettingSlider label="Contrast" setting={profile.contrast} />
-        <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
+        <ExposureAndAspectRows recipe={recipe} />
       </WhiteBalanceAndSliders>
     </PanelRow>
   );

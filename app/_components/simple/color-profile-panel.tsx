@@ -2,7 +2,7 @@ import type { ColorProfile, Recipe } from "@/lib/recipe";
 import { HueWheel } from "./hue-wheel";
 import { PanelColumn } from "./panel-column";
 import { PanelRow } from "./panel-row";
-import { ExposureCompSlider, SettingSlider } from "./slider";
+import { ExposureAndAspectRows, SettingSlider } from "./slider";
 import { ToneCurvePanel } from "./tone-curve-panel";
 import { WhiteBalanceAndSliders, fineTuneUnverified } from "./white-balance-panel";
 
@@ -23,7 +23,7 @@ export function ColorProfilePanel({ profile, recipe }: { profile: ColorProfile; 
         <SettingSlider label="Shading Effect" setting={profile.shading} />
         <SettingSlider label="Sharpness" setting={profile.sharpness} />
         <SettingSlider label="Contrast" setting={profile.contrast} />
-        <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
+        <ExposureAndAspectRows recipe={recipe} />
       </WhiteBalanceAndSliders>
     </PanelRow>
   );
