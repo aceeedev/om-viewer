@@ -14,6 +14,16 @@ export function level(n: number): string {
   return n === 0 ? "±0" : signed(n);
 }
 
+/**
+ * A setting recorded only by name: the steps it covers, each as the camera prints a level ("−5 to
+ * −1", "±0", "+4 to +5"), where they're known, and otherwise the name itself (the E-10's "High").
+ */
+export function levelText(named: { label: string; steps?: { from: number; to: number } }): string {
+  const { steps } = named;
+  if (!steps) return named.label;
+  return steps.from === steps.to ? level(steps.from) : `${level(steps.from)} to ${level(steps.to)}`;
+}
+
 /** "+0.3", "±0.0", "−1.0": exposure compensation as the camera prints it, to one decimal. */
 export function evLevel(ev: number): string {
   const r = round(ev, 1);

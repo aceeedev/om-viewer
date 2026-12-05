@@ -399,20 +399,20 @@ describe("SimpleView", () => {
     expect(recipeText(recipe)).toContain("\nBlack & White: On\nContrast: Normal\n");
   });
 
-  it("shows the C-5050Z's contrast step and EXIF's names for the rest, in Full details and as text too", () => {
+  it("shows the C-5050Z's contrast step and the steps EXIF's levels cover for the rest, everywhere", () => {
     // Contrast −3 in DataDump (91 − 4 × 3); EXIF says Low, High and Soft.
     const recipe = dataDumpRecipe("C5050Z", [254, 0x0b1, 79], [1, 2, 1]);
     const t = text(<SimpleView recipe={recipe} />);
     expect(t).toContain("Picture settings This camera has no picture modes.");
-    expect(t).toMatch(/Settings Saturation High Sharpness Soft Contrast −3 \(−5 to \+5\) Exposure Comp/);
+    expect(t).toMatch(/Settings Saturation \+1 to \+5 Sharpness −5 to −1 Contrast −3 \(−5 to \+5\) Exposure Comp/);
     expect(t).not.toContain("unverified");
     expect(text(<FullView recipe={recipe} />)).toContain(
-      "Picture settings Saturation High Contrast −3 (−5 to +5) Sharpness Soft Exposure",
+      "Picture settings Saturation +1 to +5 Contrast −3 (−5 to +5) Sharpness −5 to −1 Exposure",
     );
     expect(recipeText(recipe).split("\n").slice(1)).toEqual([
-      "Saturation: High",
+      "Saturation: +1 to +5",
       "Contrast: -3",
-      "Sharpness: Soft",
+      "Sharpness: -5 to -1",
       "Exposure Compensation: -0.7",
     ]);
   });
@@ -421,31 +421,48 @@ describe("SimpleView", () => {
     // Sharpness −5 in DataDump (10 − 5, a big-endian u16); EXIF says Normal, Low and Soft.
     const recipe = dataDumpRecipe("C8080WZ", [494, 0x0a4, 0, 5], [0, 1, 1]);
     const t = text(<SimpleView recipe={recipe} />);
-    expect(t).toMatch(/Saturation Low Sharpness \* \(unverified\) −5 \(−5 to \+5\) Contrast Normal Exposure Comp/);
+    expect(t).toMatch(/Saturation −5 to −1 Sharpness \* \(unverified\) −5 \(−5 to \+5\) Contrast ±0 Exposure Comp/);
     expect(t).toContain("* Read from the photo, but not confirmed yet");
     expect(text(<FullView recipe={recipe} />)).toContain(
-      "Picture settings Saturation Low Contrast Normal Sharpness −5 (−5 to +5) Read from the photo, but not confirmed yet",
+      "Picture settings Saturation −5 to −1 Contrast ±0 Sharpness −5 (−5 to +5) Read from the photo, but not confirmed yet",
     );
     expect(recipeText(recipe).split("\n").slice(1, 4)).toEqual([
-      "Saturation: Low",
-      "Contrast: Normal",
+      "Saturation: -5 to -1",
+      "Contrast: 0",
       "Sharpness: -5",
     ]);
   });
 
-  it("shows EXIF's names on a compact that can change these settings, in Full details and as text too", () => {
-    // The C-770UZ's sharpness set below 0; EXIF says Normal, Normal and Soft.
-    const recipe = exifLevelsRecipe("C770UZ", [0, 0, 1]);
-    const t = text(<SimpleView recipe={recipe} />);
-    expect(t).toContain("Picture settings This camera has no picture modes.");
-    expect(t).toMatch(/Settings Saturation Normal Sharpness Soft Contrast Normal Exposure Comp/);
+  it("shows +4 to +5 where the C-770UZ's contrast is clipped past +3, everywhere", () => {
+    // Contrast +5 reads 106 in DataDump, just past +3's 105; EXIF says High, Normal and Normal.
+    const recipe = dataDumpRecipe("C770UZ", [494, 0x09d, 106], [2, 0, 0]);
+    expect(text(<SimpleView recipe={recipe} />)).toMatch(/Saturation ±0 Sharpness ±0 Contrast \+4 to \+5 Exposure Comp/);
     expect(text(<FullView recipe={recipe} />)).toContain(
-      "Picture settings Saturation Normal Contrast Normal Sharpness Soft Exposure",
+      "Picture settings Saturation ±0 Contrast +4 to +5 Sharpness ±0 Exposure",
     );
     expect(recipeText(recipe).split("\n").slice(1, 4)).toEqual([
-      "Saturation: Normal",
-      "Contrast: Normal",
-      "Sharpness: Soft",
+      "Saturation: 0",
+      "Contrast: +4 to +5",
+      "Sharpness: 0",
+    ]);
+    // Up to +3, its step.
+    const plus3 = dataDumpRecipe("C770UZ", [494, 0x09d, 105], [2, 0, 0]);
+    expect(text(<SimpleView recipe={plus3} />)).toContain("Contrast +3 (−5 to +5)");
+  });
+
+  it("shows the steps EXIF's levels cover on a compact that can change these settings, everywhere", () => {
+    // The C-760UZ's sharpness set below 0; EXIF says Normal, Normal and Soft.
+    const recipe = exifLevelsRecipe("C760UZ", [0, 0, 1]);
+    const t = text(<SimpleView recipe={recipe} />);
+    expect(t).toContain("Picture settings This camera has no picture modes.");
+    expect(t).toMatch(/Settings Saturation ±0 Sharpness −5 to −1 Contrast ±0 Exposure Comp/);
+    expect(text(<FullView recipe={recipe} />)).toContain(
+      "Picture settings Saturation ±0 Contrast ±0 Sharpness −5 to −1 Exposure",
+    );
+    expect(recipeText(recipe).split("\n").slice(1, 4)).toEqual([
+      "Saturation: 0",
+      "Contrast: 0",
+      "Sharpness: -5 to -1",
     ]);
     // One that can't change them writes the same EXIF tags, as Normal on every shot.
     const fe190 = exifLevelsRecipe("FE190/X750", [0, 0, 0]);

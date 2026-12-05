@@ -18,6 +18,15 @@ export interface Choice {
   label: string;
 }
 
+/**
+ * A setting recorded only by name, such as EXIF's Low, Normal or High. `steps` is set where the
+ * name covers known steps of the camera's menu: on the older compacts, whose menus go from −5 to
+ * +5, Low is −5 to −1, Normal ±0 and High +1 to +5.
+ */
+export interface Level extends Choice {
+  steps?: { from: number; to: number };
+}
+
 /** A ranged setting whose value also has a name, e.g. i-Enhance effect "Standard". */
 export interface LabeledRange extends Ranged {
   label: string;
@@ -106,9 +115,10 @@ export interface ArtProfile {
  *
  * The E-10, E-20 and some older compacts record only contrast and sharpness, by name, in the main
  * maker note: `contrastLevel` and `sharpnessLevel` in place of the ranged settings. The C-5050Z,
- * C-7070WZ, C-8080WZ and SP-350 keep a setting's step in DataDump where it's been found, and
- * otherwise have EXIF's Low, Normal or High for it: the `…Level` fields again, saturation included.
- * The C-770UZ, SP-550UZ and other compacts in EXIF_LEVEL_CAMERAS have only EXIF's, for all three.
+ * C-770UZ, C-7000Z and other compacts in DATA_DUMP_CAMERAS keep a setting's step in DataDump where
+ * it's been found, and otherwise have EXIF's Low, Normal or High for it: the `…Level` fields again,
+ * saturation included. The SP-310, SP-550UZ and other compacts in EXIF_LEVEL_CAMERAS have only
+ * EXIF's, for all three.
  */
 export interface PictureSettingsProfile extends ProfileBase {
   kind: "pictureSettings";
@@ -118,14 +128,15 @@ export interface PictureSettingsProfile extends ProfileBase {
   modifiedSaturation?: Choice;
   gradation?: Gradation;
   /**
-   * High, Normal or Low. On the E-10, how many steps the camera has isn't recorded, and EXIF's
-   * Low and High cover several steps, so it has no range.
+   * High, Normal or Low. On the E-10, how many steps the camera has isn't recorded, so it has no
+   * steps. On the compacts, EXIF's Low and High each cover several of the menu's steps, given in
+   * `steps`: +4 to +5 where contrast is clipped past +3 (the C-770UZ and others).
    */
-  contrastLevel?: Choice;
-  /** Hard, Normal or Soft, with no range for the same reasons. */
-  sharpnessLevel?: Choice;
+  contrastLevel?: Level;
+  /** Hard, Normal or Soft, the same way. */
+  sharpnessLevel?: Level;
   /** High, Normal or Low, from EXIF on the compacts that keep their settings in DataDump or EXIF. */
-  saturationLevel?: Choice;
+  saturationLevel?: Level;
   /**
    * True when the camera's black and white mode was on. Every camera of the time records it, so
    * it's left out when off.

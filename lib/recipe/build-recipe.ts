@@ -8,12 +8,13 @@ import {
   CameraSettingsTag as Tag,
   COLOR_PROFILE_HUES,
   COLOR_SPACES,
+  COMPACT_RANGE,
   CONTRAST_LEVELS,
   DATA_DUMP_CAMERAS,
-  DATA_DUMP_RANGE,
   type DataDumpSetting,
   E1_SATURATIONS,
   EXIF_LEVEL_CAMERAS,
+  EXIF_LEVEL_STEPS,
   EXIF_LEVELS,
   EXIF_SHARPNESS_LEVELS,
   FILM_GRAIN,
@@ -45,6 +46,7 @@ import type {
   DevelopedRecipe,
   Gradation,
   LabeledRange,
+  Level,
   PictureMode,
   PictureSettingsProfile,
   Processing,
@@ -325,7 +327,7 @@ function readMainNoteSettings(main: Ifd, mode: PictureMode): PictureSettingsProf
 }
 
 /**
- * The settings of a camera in DATA_DUMP_CAMERAS (the C-5050Z, C-7070WZ, C-8080WZ and SP-350): the
+ * The settings of a camera in DATA_DUMP_CAMERAS (the C-5050Z, C-770UZ, C-7000Z and others): the
  * step DataDump holds, where it holds one, and otherwise EXIF's Low, Normal or High. Undefined for
  * any other camera, or when none of them is recorded.
  */
@@ -346,17 +348,17 @@ function readDataDumpSettings(
   const levels = exifLevels(exifIfd);
   const settings = {
     contrast,
-    contrastLevel: contrast ? undefined : levels.contrastLevel,
+    contrastLevel: contrast ? undefined : pastMaxStep(levels.contrastLevel, dump, camera.contrast),
     saturationLevel: levels.saturationLevel,
     sharpness,
-    sharpnessLevel: sharpness ? undefined : levels.sharpnessLevel,
+    sharpnessLevel: sharpness ? undefined : pastMaxStep(levels.sharpnessLevel, dump, camera.sharpness),
   };
   if (Object.values(settings).every((setting) => setting === undefined)) return undefined;
   return { kind: "pictureSettings", mode, ...settings };
 }
 
 /**
- * The settings of a compact in EXIF_LEVEL_CAMERAS (the C-770UZ, SP-550UZ and others), from EXIF's
+ * The settings of a compact in EXIF_LEVEL_CAMERAS (the SP-310, SP-550UZ and others), from EXIF's
  * Low, Normal or High. Undefined for any other camera, or when EXIF has none of them.
  */
 function readExifLevelSettings(
@@ -370,11 +372,18 @@ function readExifLevelSettings(
   return { kind: "pictureSettings", mode, ...levels };
 }
 
-/** EXIF's own Contrast, Saturation and Sharpness: Low, Normal or High (Soft or Hard for sharpness). */
+/**
+ * EXIF's own Contrast, Saturation and Sharpness: Low, Normal or High (Soft or Hard for sharpness),
+ * with the steps of the compact's menu each covers.
+ */
 function exifLevels(
   exifIfd: Ifd,
 ): Pick<PictureSettingsProfile, "contrastLevel" | "saturationLevel" | "sharpnessLevel"> {
-  const level = (tag: number, labels: Record<number, string>) => choice(int(exifIfd, tag), labels);
+  const level = (tag: number, labels: Record<number, string>): Level | undefined => {
+    const named = choice(int(exifIfd, tag), labels);
+    const steps = named && EXIF_LEVEL_STEPS[named.id];
+    return named && steps ? { ...named, steps } : named;
+  };
   return {
     contrastLevel: level(ExifTag.Contrast, EXIF_LEVELS),
     saturationLevel: level(ExifTag.Saturation, EXIF_LEVELS),
@@ -382,13 +391,40 @@ function exifLevels(
   };
 }
 
-/** A setting's step in DataDump, or undefined when the value there isn't one of the camera's steps. */
-function dataDumpStep(dump: Uint8Array | undefined, at: DataDumpSetting | undefined): Ranged | undefined {
+/**
+ * Where a setting sits in DataDump, in steps from 0: between two steps when the value isn't one
+ * of them. Undefined when there's no DataDump or the camera keeps no step of the setting.
+ */
+function dataDumpPosition(dump: Uint8Array | undefined, at: DataDumpSetting | undefined): number | undefined {
   if (!dump || !at || at.offset + at.size > dump.length) return undefined;
   const raw = at.size === 1 ? dump[at.offset] : (dump[at.offset] << 8) | dump[at.offset + 1];
-  const step = (raw - at.zero) / at.perStep;
-  if (!Number.isInteger(step) || step < DATA_DUMP_RANGE.min || step > DATA_DUMP_RANGE.max) return undefined;
-  return { value: step, ...DATA_DUMP_RANGE, ...(at.unverified && { unverified: true }) };
+  return (raw - at.zero) / at.perStep;
+}
+
+/**
+ * A setting's step in DataDump, or undefined when the value there isn't one of the steps it tells
+ * apart (past the camera's maxStep, the value is clipped).
+ */
+function dataDumpStep(dump: Uint8Array | undefined, at: DataDumpSetting | undefined): Ranged | undefined {
+  const step = dataDumpPosition(dump, at);
+  const max = at?.maxStep ?? COMPACT_RANGE.max;
+  if (step === undefined || !Number.isInteger(step) || step < COMPACT_RANGE.min || step > max) return undefined;
+  return { value: step, ...COMPACT_RANGE, ...(at?.unverified && { unverified: true }) };
+}
+
+/**
+ * EXIF's High, narrowed to the steps past the camera's maxStep when DataDump's value is clipped
+ * there: +4 to +5 for the C-770UZ's contrast and others'. Any other level is left as it is.
+ */
+function pastMaxStep(
+  level: Level | undefined,
+  dump: Uint8Array | undefined,
+  at: DataDumpSetting | undefined,
+): Level | undefined {
+  const position = dataDumpPosition(dump, at);
+  if (!level?.steps || at?.maxStep === undefined || position === undefined) return level;
+  if (level.steps.from < 1 || position <= at.maxStep || position > COMPACT_RANGE.max) return level;
+  return { ...level, steps: { from: at.maxStep + 1, to: COMPACT_RANGE.max } };
 }
 
 /**

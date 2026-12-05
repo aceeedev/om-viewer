@@ -16,6 +16,7 @@ import {
   type Recipe,
   type StandardProfile,
 } from "@/lib/recipe";
+import * as fmt from "../format";
 import { pictureModeRecorded } from "../sections";
 import { PanelRow } from "./panel-row";
 import { ExposureCompSlider, SettingSlider } from "./slider";
@@ -96,9 +97,9 @@ export function MonotonePanel({ profile, recipe }: { profile: MonotoneProfile; r
  * Cameras without picture modes (the E-1, E-300 and some compacts): their own saturation, contrast
  * and sharpness, with saturation by its step names on the E-1 (CS0 to CS4). A setting recorded
  * only by name, with no range for a slider, is a row of text: contrast and sharpness on the E-10,
- * E-20 and some older compacts, and on the C-5050Z, C-7070WZ, C-8080WZ and SP-350 any setting
- * whose step isn't known, as EXIF's Low, Normal or High. The C-770UZ, SP-550UZ and other compacts
- * in EXIF_LEVEL_CAMERAS have EXIF's names for all three.
+ * E-20 and some older compacts, and on the C-5050Z, C-770UZ and other DATA_DUMP_CAMERAS any setting
+ * whose step isn't known, as the steps EXIF's Low, Normal or High covers ("−5 to −1"). The SP-310,
+ * SP-550UZ and other compacts in EXIF_LEVEL_CAMERAS have those for all three.
  */
 export function PictureSettingsPanel({ profile, recipe }: { profile: PictureSettingsProfile; recipe: Recipe }) {
   const { saturation, modifiedSaturation, saturationLevel, sharpnessLevel, contrastLevel } = profile;
@@ -117,12 +118,12 @@ export function PictureSettingsPanel({ profile, recipe }: { profile: PictureSett
         ) : (
           <SettingSlider label="Saturation" setting={saturation} />
         )}
-        {saturationLevel && <TextRow label="Saturation" value={saturationLevel.label} />}
+        {saturationLevel && <TextRow label="Saturation" value={fmt.levelText(saturationLevel)} />}
         {modifiedSaturation && <TextRow label="Modified Saturation" value={modifiedSaturation.label} />}
         <SettingSlider label="Sharpness" setting={profile.sharpness} />
-        {sharpnessLevel && <TextRow label="Sharpness" value={sharpnessLevel.label} />}
+        {sharpnessLevel && <TextRow label="Sharpness" value={fmt.levelText(sharpnessLevel)} />}
         <SettingSlider label="Contrast" setting={profile.contrast} />
-        {contrastLevel && <TextRow label="Contrast" value={contrastLevel.label} />}
+        {contrastLevel && <TextRow label="Contrast" value={fmt.levelText(contrastLevel)} />}
         <NamedStepSlider label="Gradation" setting={gradationSetting(profile.gradation)} names={GRADATIONS} />
         <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
       </WhiteBalanceAndSliders>
