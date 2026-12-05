@@ -65,6 +65,30 @@ function expectSameValue(entry: IfdEntry, expected: unknown, label: string) {
 
 const hex = (id: number) => `0x${id.toString(16).padStart(4, "0")}`;
 
+/** ImageProcessing tags ExifTool reads as signed, though they're stored unsigned: ColorMatrix and CameraTemperature. */
+const SIGNED_IN_EXIFTOOL = new Set([0x0200, 0x1306]);
+
+/**
+ * An ImageProcessing entry as ExifTool reads it, where that differs from how it's stored: it reads
+ * ColorMatrix and CameraTemperature as signed, prints a one-byte "undefined" tag as a number (the
+ * TG-4's 0x101d), and strips the nulls ending ImageProcessingVersion ("010\0" on some compacts).
+ * Undefined where ExifTool prints nothing to compare: FaceDetectArea as "(Binary data 191 bytes, …)",
+ * and other "undefined" data as text with "?" for the bytes it can't show (0x111b).
+ */
+function asExiftoolReads(entry: IfdEntry, expected: unknown): IfdEntry | undefined {
+  if (typeof expected === "string" && expected.startsWith("(Binary data ")) return undefined;
+  const v = entry.value;
+  if (v.kind === "int" && SIGNED_IN_EXIFTOOL.has(entry.tag)) {
+    return { ...entry, value: { kind: "int", values: v.values.map((n) => (n > 0x7fff ? n - 0x10000 : n)) } };
+  }
+  if (v.kind !== "bytes") return entry;
+  if (typeof expected === "number") return { ...entry, value: { kind: "int", values: [...v.bytes] } };
+  if (entry.tag !== 0x0000) return undefined;
+  let end = v.bytes.length;
+  while (end > 0 && v.bytes[end - 1] === 0) end--;
+  return { ...entry, value: { kind: "bytes", bytes: v.bytes.subarray(0, end) } };
+}
+
 describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
   // JSON, numeric values (-n), tag IDs (-D), group-1 prefixes.
   const exiftool = runExiftool(["-a", "-u", "-n", "-D", "-G1", "-EXIF:all", "-MakerNotes:all"]);
@@ -79,6 +103,7 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
     const hasRawDevelopment2 = ["Olympus:RawDevPictureMode", "Olympus:Olympus_RawDevelopment2_0x0001"].some(
       (key) => key in record,
     );
+    const hasImageProcessing = "Olympus:ImageProcessingVersion" in record;
     let result: ReadResult;
     let metadata: PhotoMetadata;
 
@@ -98,6 +123,7 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
       expect(metadata.makerNote.cameraSettings !== undefined).toBe(hasCameraSettings);
       expect(metadata.makerNote.equipment !== undefined).toBe(hasEquipment);
       expect(metadata.makerNote.rawDevelopment2 !== undefined).toBe(hasRawDevelopment2);
+      expect(metadata.makerNote.imageProcessing !== undefined).toBe(hasImageProcessing);
     });
 
     it("EXIF basics match", () => {
@@ -166,6 +192,17 @@ describe.skipIf(!samplesRunnable)("samples match exiftool", () => {
       expect(ours.map((e) => hex(e.tag)).sort()).toEqual(expected.map((t) => hex(t.id)).sort());
       for (const t of expected) {
         expectSameValue(block.get(t.id)!, t.val, `RawDevelopment2 ${hex(t.id)}`);
+      }
+    });
+
+    it.skipIf(!hasImageProcessing)("every ImageProcessing tag matches", () => {
+      const block = metadata.makerNote.imageProcessing!;
+      const expected = exiftoolSection(record, "Olympus:ImageProcessingVersion");
+      for (const t of expected) {
+        const entry = block.get(t.id);
+        expect(entry, `ImageProcessing ${hex(t.id)} present`).toBeDefined();
+        const ours = asExiftoolReads(entry!, t.val);
+        if (ours) expectSameValue(ours, t.val, `ImageProcessing ${hex(t.id)}`);
       }
     });
 

@@ -287,6 +287,8 @@ export interface OmJpegOptions {
   rawDevelopment?: Field[];
   /** A RawDevelopment2 block (0x2031), as OM Workspace exports have; none by default. */
   rawDevelopment2?: Field[];
+  /** An ImageProcessing block (0x2040) to add to the maker note; none by default. */
+  imageProcessing?: Field[];
   /** IFD0's Model, "PEN" by default. */
   model?: string;
   /** IFD0's Software, the PEN's firmware "Version 1.0" by default. */
@@ -323,6 +325,9 @@ export function buildOmJpeg(options: OmJpegOptions = {}): Uint8Array<ArrayBuffer
           : []),
         ...(options.rawDevelopment2
           ? [{ tag: 0x2031, type: "ifd", as: subIfdAs, value: options.rawDevelopment2 } satisfies Field]
+          : []),
+        ...(options.imageProcessing
+          ? [{ tag: 0x2040, type: "ifd", as: subIfdAs, value: options.imageProcessing } satisfies Field]
           : []),
         ...(options.mainFields ?? []),
       ],

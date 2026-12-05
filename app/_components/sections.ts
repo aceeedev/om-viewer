@@ -130,6 +130,16 @@ export function pictureModeName(mode: PictureMode): string {
   return MANUAL_MODE_NAMES[mode.id] ?? mode.label;
 }
 
+/** Aspect ratios the PEN's and OM-3's manuals name differently from ExifTool, by the recipe's ID. */
+const MANUAL_ASPECT_NAMES: Record<number, string> = {
+  0x0404: "1:1", // ExifTool's "6:6", which older bodies' menus called it
+};
+
+/** The aspect ratio as the PEN's and OM-3's manuals name it: "1:1" where ExifTool says "6:6". */
+export function aspectRatioName(aspect: Choice): string {
+  return MANUAL_ASPECT_NAMES[aspect.id] ?? aspect.label;
+}
+
 /**
  * The shot's mode as the page names it: "Art Mode" for every art-filter shot, whatever picture
  * mode the camera stored with it (the E-M10 Mark IV stores Natural), "Picture settings" for a
@@ -292,6 +302,7 @@ export function fullSections(recipe: Recipe): Section[] {
       title: "Processing",
       rows: rows(
         choice("Color space", pr.colorSpace),
+        pr.aspectRatio ? { label: "Aspect ratio", value: aspectRatioName(pr.aspectRatio) } : undefined,
         pr.noiseFilter ? { label: "Noise filter", value: pr.noiseFilter.label } : undefined,
         pr.noiseReduction
           ? { label: "Noise reduction", value: pr.noiseReduction.length ? pr.noiseReduction.join(", ") : "None" }

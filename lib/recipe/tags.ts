@@ -777,6 +777,35 @@ export const RawDevelopment2Tag = {
   ColorProfile3Settings: 0x012d,
 } as const;
 
+/** ImageProcessing (0x2040) tag IDs, by ExifTool's names. */
+export const ImageProcessingTag = {
+  AspectRatio: 0x1112,
+} as const;
+
+/**
+ * AspectRatio (ImageProcessing 0x1112), keyed by its two values as ExifTool names them (issue
+ * #75). A raw file is always recorded at the sensor's 4:3, with the aspect set on the camera in a
+ * tag (the PEN's and OM-3's manuals): ExifTool's "(RAW)" pairs. OM Workspace's exports write 0 0,
+ * which ExifTool doesn't name. The PEN's and OM-3's menus call square "1:1", where ExifTool says
+ * "6:6".
+ */
+export const ASPECT_RATIOS: Record<string, string> = {
+  "1 1": "4:3",
+  "1 4": "1:1", // ExifTool saw it on an E-P5 shot with the Storyboard art filter effect
+  "2 1": "3:2 (RAW)",
+  "2 2": "3:2",
+  "3 1": "16:9 (RAW)",
+  "3 3": "16:9",
+  "4 1": "1:1 (RAW)",
+  "4 4": "6:6",
+  "5 5": "5:4",
+  "6 6": "7:6",
+  "7 7": "6:5",
+  "8 8": "7:5",
+  "9 1": "3:4 (RAW)",
+  "9 9": "3:4",
+};
+
 /** RawDevelopment2's white balance kinds (0x0101): ExifTool's labels, and 3 for a preset. */
 export const RAW_DEV_WHITE_BALANCE: Record<number, string> = {
   1: "Color Temperature",

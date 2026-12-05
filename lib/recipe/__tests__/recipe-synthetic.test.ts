@@ -585,6 +585,31 @@ describe("buildRecipe on synthetic maker notes", () => {
     expect(recipe.processing.noiseReduction).toEqual(["Noise Reduction", "[4]"]);
   });
 
+  describe("reads the aspect ratio the camera was set to", () => {
+    /** The recipe's aspect ratio for an ImageProcessing AspectRatio of `values`, or with no ImageProcessing. */
+    const aspect = (values?: number[]) =>
+      recipeFor(sampleCameraSettings, {
+        imageProcessing: values && [{ tag: 0x1112, type: "u8", value: values }],
+      }).processing.aspectRatio;
+
+    it("names it as ExifTool does, with an ID that packs its two values", () => {
+      expect(aspect([1, 1])).toEqual({ id: 0x0101, label: "4:3" });
+      expect(aspect([2, 2])).toEqual({ id: 0x0202, label: "3:2" });
+      expect(aspect([4, 4])).toEqual({ id: 0x0404, label: "6:6" });
+      // A raw file's: recorded at 4:3, with the aspect set on the camera.
+      expect(aspect([9, 1])).toEqual({ id: 0x0901, label: "3:4 (RAW)" });
+    });
+
+    it("leaves out the 0 0 OM Workspace's exports write, and a photo without ImageProcessing", () => {
+      expect(aspect([0, 0])).toBeUndefined();
+      expect(aspect()).toBeUndefined();
+    });
+
+    it("labels a pair it doesn't know the way ExifTool does", () => {
+      expect(aspect([10, 10])).toEqual({ id: 0x0a0a, label: "Unknown (10 10)" });
+    });
+  });
+
   it("reads Keep Warm Color from the Auto white balance mode", () => {
     const wb = (id: number) => recipeFor(withSettings([{ tag: 0x0500, type: "u16", value: [id] }])).whiteBalance;
     expect(wb(0)).toMatchObject({ mode: { label: "Auto" }, keepWarmColor: true });

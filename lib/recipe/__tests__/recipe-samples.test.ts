@@ -618,6 +618,14 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
       expectSetting(pr.sharpnessSetting, printedIfAny("SharpnessSetting"));
     });
 
+    it("aspect ratio", () => {
+      // ImageProcessing's, checked by ID too, as `section` holds only CameraSettings. OM Workspace's
+      // exports write 0 0, which ExifTool prints as "Unknown (0 0)" and the recipe leaves out.
+      const tag = exiftool.get(file)!["Olympus:AspectRatio"] as ExiftoolTag | undefined;
+      const printedAspect = tag?.id === 0x1112 ? String(tag.val) : undefined;
+      expect(recipe.processing.aspectRatio?.label).toBe(printedAspect === "Unknown (0 0)" ? undefined : printedAspect);
+    });
+
     it("EXIF Software is the camera's firmware, or the software that saved the photo", () => {
       const editor = software !== undefined && EDITORS.test(software);
       expect(recipe.camera.firmware).toBe(editor ? undefined : software);

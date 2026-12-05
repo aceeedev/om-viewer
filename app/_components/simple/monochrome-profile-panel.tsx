@@ -1,7 +1,7 @@
 import { FILM_GRAIN, type MonochromeProfile, type Recipe } from "@/lib/recipe";
 import { FilterWheel } from "./filter-wheel";
 import { PanelRow } from "./panel-row";
-import { ExposureCompSlider, SettingSlider, Slider } from "./slider";
+import { ExposureAndAspectRows, SettingSlider, Slider } from "./slider";
 import { SwatchRow, TONING } from "./swatch-row";
 import { ToneCurvePanel } from "./tone-curve-panel";
 import { WhiteBalanceAndSliders, fineTuneUnverified } from "./white-balance-panel";
@@ -35,7 +35,7 @@ export function MonochromeProfilePanel({ profile, recipe }: { profile: Monochrom
         {toning && <SwatchRow label="Toning" choice={toning} swatches={TONING} />}
         <SettingSlider label="Sharpness" setting={sharpness} />
         <SettingSlider label="Contrast" setting={contrast} />
-        <ExposureCompSlider ev={recipe.exposure.exposureCompensation} />
+        <ExposureAndAspectRows recipe={recipe} />
       </WhiteBalanceAndSliders>
     </PanelRow>
   );

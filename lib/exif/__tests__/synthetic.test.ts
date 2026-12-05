@@ -86,6 +86,23 @@ describe("synthetic OM System / Olympus JPEGs", () => {
     expect(parseOk(buildOmJpeg()).makerNote.rawDevelopment2).toBeUndefined();
   });
 
+  it("reads the ImageProcessing block", () => {
+    // From an OM-3 shot at 3:2: AspectRatio and AspectFrame (issue #75).
+    const imageProcessing: Field[] = [
+      { tag: 0x0000, type: "undefined", value: ascii("0112") },
+      { tag: 0x1112, type: "u8", value: [2, 2] },
+      { tag: 0x1113, type: "u16", value: [0, 0, 5183, 3455] },
+    ];
+    const block = parseOk(buildOmJpeg({ imageProcessing })).makerNote.imageProcessing;
+    expect(entryText(block?.get(0x0000))).toBe("0112");
+    expect(entryNumbers(block?.get(0x1112))).toEqual([2, 2]);
+    expect(entryNumbers(block?.get(0x1113))).toEqual([0, 0, 5183, 3455]);
+  });
+
+  it("leaves ImageProcessing out when the maker note has none, as the E-10 and older compacts do", () => {
+    expect(parseOk(buildOmJpeg()).makerNote.imageProcessing).toBeUndefined();
+  });
+
   it("reads the standard EXIF basics", () => {
     expect(parseOk(buildOmJpeg()).exif).toEqual({
       make: "OM Digital Solutions",
