@@ -144,24 +144,77 @@ const CAPTIONED_STEPS: Record<string, [DataDumpSetting, number]> = {
   "older-compacts/imaging-resource_8080FARSH7.JPG": ["sharpness", 5],
   "older-compacts/imaging-resource_SP35DBCON5.JPG": ["contrast", 5],
   "older-compacts/imaging-resource_SP35FARSAT5.JPG": ["saturation", 5],
-  // Compacts that summarize their settings only in EXIF (#66).
-  "older-compacts/imaging-resource_C56FARCON11.JPG": ["contrast", 5],
-  "older-compacts/imaging-resource_C56FARSAT01.JPG": ["saturation", -5],
-  "older-compacts/imaging-resource_C56FARS03.JPG": ["sharpness", -3],
-  "older-compacts/imaging-resource_C7KFARCON2.JPG": ["contrast", -3],
-  "older-compacts/imaging-resource_C7KFARSAT6.JPG": ["saturation", 3],
-  "older-compacts/imaging-resource_C7KFARSH1.JPG": ["sharpness", -5],
+  // The compacts that keep contrast or sharpness in DataDump too (#66, #69). The C-730UZ's are
+  // captioned Lowest and Highest, its −5 and +5.
+  "older-compacts/imaging-resource_C73FARCON01.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_C73FARCON11.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_C40FARCONM5.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_C40FARCONP5.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_C40FARSATM5.JPG": ["saturation", -5],
+  "older-compacts/imaging-resource_C40FARSATP5.JPG": ["saturation", 5],
+  "older-compacts/imaging-resource_C40RESWS1.JPG": ["sharpness", -4],
+  "older-compacts/imaging-resource_C40RESWS7.JPG": ["sharpness", 4],
+  "older-compacts/imaging-resource_C74FARCONM5.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_C74FARCONP5.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_C74FARSATM5.JPG": ["saturation", -5],
+  "older-compacts/imaging-resource_C74FARSATP5.JPG": ["saturation", 5],
+  "older-compacts/imaging-resource_C74FARSHPM5.JPG": ["sharpness", -5],
+  "older-compacts/imaging-resource_C74FARSHPP5.JPG": ["sharpness", 5],
+  "older-compacts/imaging-resource_C75FARCONM5.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_C75FARCONP5.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_C75FARSATM5.JPG": ["saturation", -5],
+  "older-compacts/imaging-resource_C75FARSATP5.JPG": ["saturation", 5],
+  "older-compacts/imaging-resource_C75RESWS01.JPG": ["sharpness", -5],
+  "older-compacts/imaging-resource_C75RESWS11.JPG": ["sharpness", 5],
   "older-compacts/imaging-resource_C765DBCON1.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_C765DBCON7.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_C765DBSAT1.JPG": ["saturation", -5],
   "older-compacts/imaging-resource_C765DBSAT7.JPG": ["saturation", 5],
   "older-compacts/imaging-resource_C77DBCON1.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_C77FARCON1.JPG": ["contrast", -5],
   "older-compacts/imaging-resource_C77FARCON2.JPG": ["contrast", -3],
+  "older-compacts/imaging-resource_C77FARCON7.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_C77FARSAT1.JPG": ["saturation", -5],
   "older-compacts/imaging-resource_C77FARSAT7.JPG": ["saturation", 5],
+  "older-compacts/imaging-resource_C77FARS1.JPG": ["sharpness", -5],
   "older-compacts/imaging-resource_C77FARS3.JPG": ["sharpness", -1],
   "older-compacts/imaging-resource_C77FARS6.JPG": ["sharpness", 3],
+  "older-compacts/imaging-resource_C77FARS7.JPG": ["sharpness", 5],
+  "older-compacts/imaging-resource_C56FARCON01.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_C56FARCON11.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_C56FARSAT01.JPG": ["saturation", -5],
+  "older-compacts/imaging-resource_C56FARSAT11.JPG": ["saturation", 5],
+  "older-compacts/imaging-resource_C56FARS01.JPG": ["sharpness", -5],
+  "older-compacts/imaging-resource_C56FARS03.JPG": ["sharpness", -3],
+  "older-compacts/imaging-resource_C56FARS11.JPG": ["sharpness", 5],
+  // The C-5500SZ's, whose names start C55 like the C-5050Z's above.
+  "older-compacts/imaging-resource_C55OUTCON01.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_C55OUTCON11.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_C55OUTSAT01.JPG": ["saturation", -5],
+  "older-compacts/imaging-resource_C55OUTSAT11.JPG": ["saturation", 5],
+  "older-compacts/imaging-resource_C7KFARCON1.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_C7KFARCON2.JPG": ["contrast", -3],
+  "older-compacts/imaging-resource_C7KFARCON7.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_C7KFARSAT1.JPG": ["saturation", -5],
+  "older-compacts/imaging-resource_C7KFARSAT6.JPG": ["saturation", 3],
+  "older-compacts/imaging-resource_C7KFARSAT7.JPG": ["saturation", 5],
+  "older-compacts/imaging-resource_C7KFARSH1.JPG": ["sharpness", -5],
+  "older-compacts/imaging-resource_C7KFARSH7.JPG": ["sharpness", 5],
+  // Compacts that summarize their settings only in EXIF (#66, #69).
+  "older-compacts/imaging-resource_SP31DBCON1.JPG": ["contrast", -5],
   "older-compacts/imaging-resource_SP31DBCON7.JPG": ["contrast", 5],
   "older-compacts/imaging-resource_SP31DBSAT1.JPG": ["saturation", -5],
+  "older-compacts/imaging-resource_SP31DBSAT7.JPG": ["saturation", 5],
   "older-compacts/imaging-resource_SP31RESSH1.JPG": ["sharpness", -5],
   "older-compacts/imaging-resource_SP31RESSH5.JPG": ["sharpness", 1],
+  "older-compacts/imaging-resource_SP31RESSH7.JPG": ["sharpness", 5],
+  // Captioned −3 and +3, though the SP-550UZ goes to ±5: only the side of 0 counts here.
+  "older-compacts/imaging-resource_SP550OUTCON01.JPG": ["contrast", -3],
+  "older-compacts/imaging-resource_SP550OUTCON11.JPG": ["contrast", 3],
+  "older-compacts/imaging-resource_SP570FARCON01.JPG": ["contrast", -5],
+  "older-compacts/imaging-resource_SP570FARCON11.JPG": ["contrast", 5],
+  "older-compacts/imaging-resource_SP570OUTBSAT01.JPG": ["saturation", -5],
+  "older-compacts/imaging-resource_SP570OUTBSAT11.JPG": ["saturation", 5],
 };
 
 /**
@@ -306,8 +359,15 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
         if (STEPS_IN_DATA_DUMP[model]?.includes(setting) && !clipped) {
           expect(p[setting]?.value).toBe(step);
         } else {
-          const level = { contrast: p.contrastLevel, saturation: p.saturationLevel, sharpness: p.sharpnessLevel };
-          expect(level[setting]?.label).toBe(summary);
+          const level = { contrast: p.contrastLevel, saturation: p.saturationLevel, sharpness: p.sharpnessLevel }[setting];
+          expect(level?.label).toBe(summary);
+          // The steps shown in its place: +4 to +5 where contrast is clipped, and otherwise those
+          // EXIF's summary covers, the caption's among them.
+          if (clipped) expect(level?.steps).toEqual({ from: 4, to: 5 });
+          const { from, to } = level?.steps ?? {};
+          expect(from !== undefined && to !== undefined && from <= step && step <= to, `${step} in ${from} to ${to}`).toBe(
+            true,
+          );
         }
       });
     },
