@@ -106,9 +106,10 @@ export interface ArtProfile {
  *
  * The E-10, E-20 and some older compacts record only contrast and sharpness, by name, in the main
  * maker note: `contrastLevel` and `sharpnessLevel` in place of the ranged settings. The C-5050Z,
- * C-7070WZ, C-8080WZ and SP-350 keep a setting's step in DataDump where it's been found, and
- * otherwise have EXIF's Low, Normal or High for it: the `…Level` fields again, saturation included.
- * The C-770UZ, SP-550UZ and other compacts in EXIF_LEVEL_CAMERAS have only EXIF's, for all three.
+ * C-770UZ, C-7000Z and other compacts in DATA_DUMP_CAMERAS keep a setting's step in DataDump where
+ * it's been found, and otherwise have EXIF's Low, Normal or High for it: the `…Level` fields again,
+ * saturation included. The SP-310, SP-550UZ and other compacts in EXIF_LEVEL_CAMERAS have only
+ * EXIF's, for all three.
  */
 export interface PictureSettingsProfile extends ProfileBase {
   kind: "pictureSettings";

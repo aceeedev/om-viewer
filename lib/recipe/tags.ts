@@ -285,7 +285,7 @@ export const SHARPNESS_LEVELS: Record<number, string> = {
  * EXIF's own Contrast (0xa408) and Saturation (0xa409), a three-way summary most cameras write.
  * The C-5050Z, C-7070WZ, C-8080WZ and SP-350 write Low for −1 to −5 and High for +1 to +5
  * (checked on every step of Imaging Resource's captioned test shots, issue #62), and so do the
- * C-5060WZ, C-7000Z, C-765UZ, C-770UZ and SP-310 on the test shots checked in issue #66.
+ * 13 compacts whose captioned test shots were checked in issues #66 and #69.
  */
 export const EXIF_LEVELS: Record<number, string> = {
   0: "Normal",
@@ -307,6 +307,11 @@ export interface DataDumpSetting {
   size: 1 | 2;
   zero: number;
   perStep: number;
+  /**
+   * The highest step DataDump tells apart, where the value is clipped above it: +5 reads just past
+   * +3, so +4 likely reads the same. A higher step is left to EXIF's summary.
+   */
+  maxStep?: number;
   /** Set when the steps rest on a reading of the test shots' captions that isn't confirmed. */
   unverified?: true;
 }
@@ -320,19 +325,29 @@ export interface DataDumpCamera {
 
 /**
  * The cameras that keep contrast, saturation and sharpness in DataDump (main 0x0f00) rather than
- * in tags ExifTool decodes (issue #62), by EXIF Model. Every setting goes from −5 to +5 (Imaging
- * Resource's test shots and the cameras' specs).
+ * in tags ExifTool decodes (issues #62 and #69), by EXIF Model. Every setting goes from −5 to +5
+ * (Imaging Resource's test shots and the cameras' manuals).
  *
  * The values were found by comparing Imaging Resource's test shots, each captioned with the step
  * it was shot at. Each one here agrees with EXIF's three-way summary on every test shot of its
  * camera, at every ISO. Only these are stored as a step: the rest are values the camera works out
  * from the setting (a color matrix for saturation, a tone curve for contrast), or that change with
- * the ISO too (the C-5050Z's sharpness). Those settings, and all of the SP-350's, are read from
- * EXIF's summary instead.
+ * the ISO too (the C-5050Z's, C-5060WZ's and C-730UZ's sharpness). Those settings, and all of the
+ * SP-350's, are read from EXIF's summary instead.
  */
 export const DATA_DUMP_CAMERAS: Record<string, DataDumpCamera> = {
   C5050Z: { length: 254, contrast: { offset: 0x0b1, size: 1, zero: 91, perStep: 4 } },
+  C730UZ: { length: 254, contrast: { offset: 0x0b1, size: 1, zero: 91, perStep: 4 } },
+  "C4100Z,C4000Z": { length: 254, contrast: { offset: 0x0b1, size: 1, zero: 93, perStep: 4 } },
+  C740UZ: { length: 494, contrast: { offset: 0x09d, size: 1, zero: 93, perStep: 4 } },
+  C750UZ: { length: 494, contrast: { offset: 0x09d, size: 1, zero: 93, perStep: 4 } },
+  // Contrast +5 reads 106, 103 and 103 on these, just past +3, so +4 can't be told from +5.
+  C765UZ: { length: 494, contrast: { offset: 0x09d, size: 1, zero: 93, perStep: 4, maxStep: 3 } },
+  C770UZ: { length: 494, contrast: { offset: 0x09d, size: 1, zero: 93, perStep: 4, maxStep: 3 } },
+  C5060WZ: { length: 494, contrast: { offset: 0x09d, size: 1, zero: 90, perStep: 4, maxStep: 3 } },
+  "C55Z,C5500Z": { length: 614, contrast: { offset: 0x09d, size: 1, zero: 89, perStep: 4, maxStep: 3 } },
   C7070WZ: { length: 734, sharpness: { offset: 0x0a4, size: 2, zero: 58, perStep: 6 } },
+  "C70Z,C7000Z": { length: 734, sharpness: { offset: 0x0a4, size: 2, zero: 64, perStep: 6 } },
   // Unverified: Imaging Resource captions the seven sharpness shots −3 to +3, but the values only
   // fit the steps the C-7070WZ's seven are captioned with (−5, −3, −1, 0, +1, +3, +5), and the
   // C-8080WZ goes to ±5 too. Its saturation's color matrix moves by 5% a step only on that reading,
@@ -347,24 +362,17 @@ export const DATA_DUMP_RANGE = { min: -5, max: 5 };
 /**
  * The older compacts that record contrast, saturation and sharpness only as EXIF's three-way
  * summary (EXIF_LEVELS), by EXIF Model. Each can set all three from −5 to +5, by its manual, a
- * review or Imaging Resource's captioned test shots (issue #66).
+ * review or Imaging Resource's captioned test shots (issue #66). Nothing in the SP models'
+ * DataDump is stored as a step, and the others have no captioned test shots to find one with
+ * (issue #69).
  *
  * Most other compacts write the summary too, but can't change these settings (their manuals'
  * shooting menus don't have them), so it says Normal on every shot. They're left out, as is a
  * compact no manual or review could be found for, such as the C-745UZ.
  */
 export const EXIF_LEVEL_CAMERAS: ReadonlySet<string> = new Set([
-  "C730UZ",
-  "C740UZ",
-  "C750UZ",
   "C755UZ",
   "C760UZ",
-  "C765UZ",
-  "C770UZ",
-  "C4100Z,C4000Z",
-  "C5060WZ",
-  "C55Z,C5500Z",
-  "C70Z,C7000Z",
   "SP310",
   "SP320",
   "SP500UZ",

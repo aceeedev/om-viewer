@@ -364,6 +364,59 @@ describe("buildRecipe on synthetic maker notes", () => {
         });
       });
 
+      it("reads the contrast step the C-730UZ, C-4000Z, C-740UZ and C-750UZ keep, from −5 to +5", () => {
+        const layouts: [string, number, number, number][] = [
+          ["C730UZ", 254, 0x0b1, 91],
+          ["C4100Z,C4000Z", 254, 0x0b1, 93],
+          ["C740UZ", 494, 0x09d, 93],
+          ["C750UZ", 494, 0x09d, 93],
+        ];
+        for (const [model, length, offset, zero] of layouts) {
+          for (const step of [-5, 5]) {
+            const recipe = dataDumpRecipe(model, [dataDump(length, offset, zero + 4 * step)], exifLevels(1, 0, 2));
+            expect(recipe.profile, `${model} ${step}`).toEqual({
+              kind: "pictureSettings",
+              mode: unknownMode,
+              contrast: { value: step, min: -5, max: 5 },
+              saturationLevel: { id: 0, label: "Normal" },
+              sharpnessLevel: { id: 2, label: "Hard" },
+            });
+          }
+        }
+      });
+
+      it("reads contrast to +3 on the C-765UZ, C-770UZ, C-5060WZ and C-5500SZ, and EXIF's High past it", () => {
+        // The value each camera writes for +5, clipped just past +3.
+        const layouts: [string, number, number, number][] = [
+          ["C765UZ", 494, 93, 106],
+          ["C770UZ", 494, 93, 106],
+          ["C5060WZ", 494, 90, 103],
+          ["C55Z,C5500Z", 614, 89, 103],
+        ];
+        const contrastOf = (model: string, length: number, value: number) => {
+          const p = dataDumpRecipe(model, [dataDump(length, 0x09d, value)], exifLevels(2, 0, 0)).profile;
+          return p.kind === "pictureSettings" ? (p.contrast ?? p.contrastLevel) : undefined;
+        };
+        for (const [model, length, zero, clipped] of layouts) {
+          expect(contrastOf(model, length, zero - 4 * 5), model).toEqual({ value: -5, min: -5, max: 5 });
+          expect(contrastOf(model, length, zero + 4 * 3), model).toEqual({ value: 3, min: -5, max: 5 });
+          expect(contrastOf(model, length, clipped), model).toEqual({ id: 2, label: "High" });
+          // +4 can't be told from +5, so a value on that step's line is left to EXIF too.
+          expect(contrastOf(model, length, zero + 4 * 4), model).toEqual({ id: 2, label: "High" });
+        }
+      });
+
+      it("reads the C-7000Z's sharpness step, a big-endian u16 like the C-7070WZ's", () => {
+        const recipe = dataDumpRecipe("C70Z,C7000Z", [dataDump(734, 0x0a4, 0, 64 - 6 * 3)], exifLevels(0, 2, 1));
+        expect(recipe.profile).toEqual({
+          kind: "pictureSettings",
+          mode: unknownMode,
+          contrastLevel: { id: 0, label: "Normal" },
+          saturationLevel: { id: 2, label: "High" },
+          sharpness: { value: -3, min: -5, max: 5 },
+        });
+      });
+
       it("reads all of the SP-350's from EXIF", () => {
         const recipe = dataDumpRecipe("SP350", [dataDump(1502, 0x0a4, 0, 92)], exifLevels(0, 2, 2));
         expect(recipe.profile).toEqual({
@@ -398,7 +451,7 @@ describe("buildRecipe on synthetic maker notes", () => {
 
     describe("that records its settings only in EXIF's summary", () => {
       /**
-       * A photo from a compact with these EXIF fields: with no CameraSettings, as the C-770UZ
+       * A photo from a compact with these EXIF fields: with no CameraSettings, as the C-760UZ
        * writes it, or with CameraSettings that hold none of these settings, as the SP-550UZ's do.
        */
       const levelsRecipe = (model: string, exifFields: Field[], options: OmJpegOptions = {}): Recipe => {
@@ -409,7 +462,7 @@ describe("buildRecipe on synthetic maker notes", () => {
       };
 
       it("reads all three on the compacts that can change them", () => {
-        expect(levelsRecipe("C770UZ", exifLevels(1, 2, 1)).profile).toEqual({
+        expect(levelsRecipe("C760UZ", exifLevels(1, 2, 1)).profile).toEqual({
           kind: "pictureSettings",
           mode: unknownMode,
           contrastLevel: { id: 1, label: "Low" },
@@ -441,7 +494,7 @@ describe("buildRecipe on synthetic maker notes", () => {
 
       it("keeps black and white mode alongside them", () => {
         const bw: Field = { tag: 0x0203, type: "u16", value: [1] };
-        expect(levelsRecipe("C70Z,C7000Z", exifLevels(0, 0, 0), { mainFields: [bw] }).profile).toMatchObject({
+        expect(levelsRecipe("C755UZ", exifLevels(0, 0, 0), { mainFields: [bw] }).profile).toMatchObject({
           kind: "pictureSettings",
           saturationLevel: { label: "Normal" },
           blackAndWhite: true,

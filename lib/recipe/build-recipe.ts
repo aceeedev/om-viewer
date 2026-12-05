@@ -325,7 +325,7 @@ function readMainNoteSettings(main: Ifd, mode: PictureMode): PictureSettingsProf
 }
 
 /**
- * The settings of a camera in DATA_DUMP_CAMERAS (the C-5050Z, C-7070WZ, C-8080WZ and SP-350): the
+ * The settings of a camera in DATA_DUMP_CAMERAS (the C-5050Z, C-770UZ, C-7000Z and others): the
  * step DataDump holds, where it holds one, and otherwise EXIF's Low, Normal or High. Undefined for
  * any other camera, or when none of them is recorded.
  */
@@ -356,7 +356,7 @@ function readDataDumpSettings(
 }
 
 /**
- * The settings of a compact in EXIF_LEVEL_CAMERAS (the C-770UZ, SP-550UZ and others), from EXIF's
+ * The settings of a compact in EXIF_LEVEL_CAMERAS (the SP-310, SP-550UZ and others), from EXIF's
  * Low, Normal or High. Undefined for any other camera, or when EXIF has none of them.
  */
 function readExifLevelSettings(
@@ -382,12 +382,16 @@ function exifLevels(
   };
 }
 
-/** A setting's step in DataDump, or undefined when the value there isn't one of the camera's steps. */
+/**
+ * A setting's step in DataDump, or undefined when the value there isn't one of the steps it tells
+ * apart (past the camera's maxStep, the value is clipped).
+ */
 function dataDumpStep(dump: Uint8Array | undefined, at: DataDumpSetting | undefined): Ranged | undefined {
   if (!dump || !at || at.offset + at.size > dump.length) return undefined;
   const raw = at.size === 1 ? dump[at.offset] : (dump[at.offset] << 8) | dump[at.offset + 1];
   const step = (raw - at.zero) / at.perStep;
-  if (!Number.isInteger(step) || step < DATA_DUMP_RANGE.min || step > DATA_DUMP_RANGE.max) return undefined;
+  const max = at.maxStep ?? DATA_DUMP_RANGE.max;
+  if (!Number.isInteger(step) || step < DATA_DUMP_RANGE.min || step > max) return undefined;
   return { value: step, ...DATA_DUMP_RANGE, ...(at.unverified && { unverified: true }) };
 }
 

@@ -64,15 +64,30 @@ function expectSetting(ours: Ranged | undefined, printed: string | undefined, in
 type DataDumpSetting = "contrast" | "saturation" | "sharpness";
 
 /**
- * The cameras that keep their settings in DataDump (#62), by EXIF Model, with the settings each
- * keeps a step of there. EXIF's summary gives the others.
+ * The cameras that keep their settings in DataDump (#62, #69), by EXIF Model, with the settings
+ * each keeps a step of there. EXIF's summary gives the others.
  */
 const STEPS_IN_DATA_DUMP: Record<string, DataDumpSetting[]> = {
   C5050Z: ["contrast"],
+  C730UZ: ["contrast"],
+  "C4100Z,C4000Z": ["contrast"],
+  C740UZ: ["contrast"],
+  C750UZ: ["contrast"],
+  C765UZ: ["contrast"],
+  C770UZ: ["contrast"],
+  C5060WZ: ["contrast"],
+  "C55Z,C5500Z": ["contrast"],
   C7070WZ: ["sharpness"],
+  "C70Z,C7000Z": ["sharpness"],
   C8080WZ: ["sharpness"],
   SP350: [],
 };
+
+/**
+ * The cameras whose contrast step is clipped past +3 (#69), so +4 and +5 are left to EXIF's
+ * summary: High, with no step.
+ */
+const CLIPPED_PAST_3 = new Set(["C765UZ", "C770UZ", "C5060WZ", "C55Z,C5500Z"]);
 
 /**
  * The compacts that record contrast, saturation and sharpness only as EXIF's summary (#66), by EXIF
@@ -80,17 +95,8 @@ const STEPS_IN_DATA_DUMP: Record<string, DataDumpSetting[]> = {
  * summary too, but can't change these settings, so the recipe leaves it out.
  */
 const SUMMARY_ONLY = new Set([
-  "C730UZ",
-  "C740UZ",
-  "C750UZ",
   "C755UZ",
   "C760UZ",
-  "C765UZ",
-  "C770UZ",
-  "C4100Z,C4000Z",
-  "C5060WZ",
-  "C55Z,C5500Z",
-  "C70Z,C7000Z",
   "SP310",
   "SP320",
   "SP500UZ",
@@ -295,7 +301,9 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
         if (!result.ok) throw new Error(`${file}: ${result.error.message}`);
         const p = buildRecipe(result.metadata).profile;
         if (p.kind !== "pictureSettings") throw new Error(`${file}: a ${p.kind} profile`);
-        if (STEPS_IN_DATA_DUMP[result.metadata.exif.model ?? ""]?.includes(setting)) {
+        const model = result.metadata.exif.model ?? "";
+        const clipped = setting === "contrast" && step > 3 && CLIPPED_PAST_3.has(model);
+        if (STEPS_IN_DATA_DUMP[model]?.includes(setting) && !clipped) {
           expect(p[setting]?.value).toBe(step);
         } else {
           const level = { contrast: p.contrastLevel, saturation: p.saturationLevel, sharpness: p.sharpnessLevel };
@@ -457,8 +465,10 @@ describe.skipIf(!samplesRunnable)("recipe matches exiftool labels", () => {
           expect(p.blackAndWhite).toBe(blackAndWhite() || undefined);
           const steps = stepsInDataDump();
           if (steps) {
-            // A step for each setting the camera keeps one of in DataDump, and only for those.
-            expect(p.contrast !== undefined, "contrast step").toBe(steps.includes("contrast"));
+            // A step for each setting the camera keeps one of in DataDump, and only for those, but
+            // for contrast past +3 on the cameras that clip it.
+            const clipped = CLIPPED_PAST_3.has(exif.model ?? "") && p.contrastLevel?.label === "High";
+            expect(p.contrast !== undefined, "contrast step").toBe(steps.includes("contrast") && !clipped);
             expect(p.sharpness !== undefined, "sharpness step").toBe(steps.includes("sharpness"));
             expect(p.saturation).toBeUndefined();
             // ExifTool doesn't decode DataDump, so a step is checked against EXIF's summary.
